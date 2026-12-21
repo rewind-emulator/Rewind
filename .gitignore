@@ -27,3 +27,7 @@ third-party/sdl2/
 # OS junk
 .DS_Store
 Thumbs.db
+
+# Release outputs (tools/publish.ps1)
+publish/
+dist/

@@ -1,0 +1,42 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Rewind.Desktop.Views.ClassicShell">
+  <Grid ColumnDefinitions="230,*">
+    <Border Background="{DynamicResource SidebarBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,1,0">
+      <DockPanel Margin="14">
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="10" Margin="8,8,0,24">
+          <Border Width="32" Height="32" CornerRadius="{DynamicResource ControlRadius}" Background="{DynamicResource AccentBrush}">
+            <TextBlock Text="R" FontWeight="Bold" FontSize="18" Foreground="{DynamicResource OnAccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+          <TextBlock Text="Rewind" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" />
+        </StackPanel>
+
+        <StackPanel DockPanel.Dock="Bottom" Margin="8,12,8,4" Spacing="4">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Ellipse Width="8" Height="8" Fill="{DynamicResource SuccessBrush}" VerticalAlignment="Center" />
+            <TextBlock Text="{Binding CloudSync.StatusText}" Classes="muted small" TextWrapping="Wrap" />
+          </StackPanel>
+          <TextBlock Text="{Binding CloudSync.ConflictText}" IsVisible="{Binding CloudSync.HasConflicts}"
+                     Foreground="{DynamicResource WarningBrush}" Classes="small" />
+        </StackPanel>
+
+        <ItemsControl ItemsSource="{Binding NavItems}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Button Classes="nav" Classes.active="{Binding IsActive}" Margin="0,0,0,4"
+                      Command="{Binding $parent[ItemsControl].DataContext.NavigateCommand}"
+                      CommandParameter="{Binding}">
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                  <Path Data="{Binding Icon}" Fill="{Binding $parent[Button].Foreground}" Width="18" Height="18" Stretch="Uniform" />
+                  <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </DockPanel>
+    </Border>
+
+    <ContentControl Grid.Column="1" Content="{Binding CurrentPage}" />
+  </Grid>
+</UserControl>

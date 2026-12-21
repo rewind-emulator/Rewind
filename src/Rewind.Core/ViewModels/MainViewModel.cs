@@ -1,0 +1,80 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Rewind.Core.Emulation;
+using Rewind.Core.Models;
+using Rewind.Core.Services;
+using Rewind.Core.Updates;
+
+namespace Rewind.Core.ViewModels;
+
+public partial class NavItem : ObservableObject
+{
+    public NavItem(string title, string icon, object page) { Title = title; Icon = icon; Page = page; }
+    public string Title { get; }
+    public string Icon { get; }   // SVG path data, drawn by the view
+    public object Page { get; }
+    [ObservableProperty] private bool _isActive;
+}
+
+public partial class MainViewModel : ObservableObject, INavigator
+{
+    private NavItem _activeNav;
+    private readonly GameCatalog _catalog;
+    private readonly IReadOnlyList<BindingRow> _bindings = ControlsSettingsViewModel.Defaults();
+
+    private readonly Func<int, double, IAudioOutput>? _createAudio;
+
+    public MainViewModel(AppSettings settings, Func<int, double, IAudioOutput>? createAudio = null, IFolderPicker? folderPicker = null, IAppInstaller? installer = null)
+    {
+        _createAudio = createAudio;
+        Updates = new UpdatesViewModel(settings, new Downloads(), installer);
+        Settings = settings;
+        CloudSync = new CloudSyncViewModel(settings);
+
+        _catalog = new GameCatalog(folderPicker);
+        var catalog = _catalog;
+        NavItems = new ObservableCollection<NavItem>
+        {
+            new("Library",   "M3,3H11V11H3Z M13,3H21V11H13Z M3,13H11V21H3Z M13,13H21V21H13Z",
+                new LibraryViewModel(catalog, this, LibraryFilter.All, "Library", "No games to show.")),
+            new("Recent",    "F0 M12,2A10,10 0 1 0 12,22A10,10 0 1 0 12,2Z M11,6H13V11.6L16.6,13.7L15.6,15.4L11,12.7Z",
+                new LibraryViewModel(catalog, this, LibraryFilter.Recent, "Recent", "Games you play show up here.")),
+            new("Favorites", "M12,2L15,9L22,9.5L16.5,14L18.5,21L12,17L5.5,21L7.5,14L2,9.5L9,9Z",
+                new LibraryViewModel(catalog, this, LibraryFilter.Favorites, "Favorites", "Star a game to keep it here.")),
+            new("Settings",  "M4,6H20V8H4Z M4,11H20V13H4Z M4,16H20V18H4Z",
+                new SettingsViewModel(settings, CloudSync, _bindings, catalog, Updates)),
+        };
+        _activeNav = NavItems[0];
+        Navigate(_activeNav);
+        if (settings.CheckUpdates) _ = Updates.CheckAsync();
+    }
+
+    public AppSettings Settings { get; }
+    public UpdatesViewModel Updates { get; }
+    public CloudSyncViewModel CloudSync { get; }
+    public ObservableCollection<NavItem> NavItems { get; }
+
+    [ObservableProperty] private object? _currentPage;
+
+    // Leaving the player page stops the emulation thread.
+    partial void OnCurrentPageChanged(object? oldValue, object? newValue) => (oldValue as IDisposable)?.Dispose();
+
+    [RelayCommand]
+    private void Navigate(NavItem? item)
+    {
+        if (item is null) return;
+        _activeNav = item;
+        foreach (var n in NavItems) n.IsActive = n == item;
+        if (item.Page is LibraryViewModel lib) lib.Refresh();
+        CurrentPage = item.Page;
+    }
+
+    public void Play(GameItem game)
+    {
+        _catalog.MarkPlayed(game);
+        CurrentPage = new PlayerViewModel(game, this, _bindings, Settings, _createAudio, Updates);
+    }
+
+    public void ExitGame() => Navigate(_activeNav);
+}

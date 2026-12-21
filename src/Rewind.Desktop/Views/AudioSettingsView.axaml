@@ -1,0 +1,29 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Rewind.Desktop.Views.AudioSettingsView">
+  <StackPanel Spacing="4">
+    <TextBlock Text="Audio" Classes="h2" />
+    <TextBlock Text="Volume and buffering." Classes="muted" Margin="0,0,0,12" />
+
+    <Border Classes="card" Padding="20,8">
+      <StackPanel>
+        <Grid ColumnDefinitions="*,240,50" Margin="0,10">
+          <StackPanel><TextBlock Text="Volume" /></StackPanel>
+          <Slider Grid.Column="1" Minimum="0" Maximum="100" Value="{Binding Settings.Volume}" />
+          <TextBlock Grid.Column="2" Text="{Binding Settings.Volume, StringFormat={}{0:0}}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+        </Grid>
+        <Border Height="1" Background="{DynamicResource LineBrush}" />
+        <Grid ColumnDefinitions="*,Auto" Margin="0,10">
+          <StackPanel><TextBlock Text="Mute" /><TextBlock Text="Silence all emulator audio" Classes="muted small" /></StackPanel>
+          <ToggleSwitch Grid.Column="1" OnContent="" OffContent="" IsChecked="{Binding Settings.Muted}" />
+        </Grid>
+        <Border Height="1" Background="{DynamicResource LineBrush}" />
+        <Grid ColumnDefinitions="*,240,50" Margin="0,10">
+          <StackPanel><TextBlock Text="Latency" /><TextBlock Text="Lower is more responsive, higher is safer" Classes="muted small" /></StackPanel>
+          <Slider Grid.Column="1" Minimum="16" Maximum="256" Value="{Binding Settings.LatencyMs}" />
+          <TextBlock Grid.Column="2" Text="{Binding Settings.LatencyMs, StringFormat={}{0:0} ms}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+        </Grid>
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</UserControl>

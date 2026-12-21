@@ -1,0 +1,18 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Color x:Key="SystemAccentColor">#0F380F</Color>
+  <SolidColorBrush x:Key="SurfaceBrush" Color="#9BBC0F" />
+  <SolidColorBrush x:Key="SidebarBrush" Color="#8BAC0F" />
+  <SolidColorBrush x:Key="CardBrush" Color="#8BAC0F" />
+  <SolidColorBrush x:Key="TextBrush" Color="#0F380F" />
+  <SolidColorBrush x:Key="MutedBrush" Color="#306230" />
+  <SolidColorBrush x:Key="AccentBrush" Color="#0F380F" />
+  <SolidColorBrush x:Key="OnAccentBrush" Color="#9BBC0F" />
+  <SolidColorBrush x:Key="LineBrush" Color="#306230" />
+  <SolidColorBrush x:Key="SuccessBrush" Color="#0F380F" />
+  <SolidColorBrush x:Key="WarningBrush" Color="#306230" />
+  <SolidColorBrush x:Key="DangerBrush" Color="#0F380F" />
+  <CornerRadius x:Key="CardRadius">0</CornerRadius>
+  <CornerRadius x:Key="ControlRadius">0</CornerRadius>
+  <FontFamily x:Key="UiFont">Consolas, Courier New, monospace</FontFamily>
+</ResourceDictionary>

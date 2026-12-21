@@ -1,0 +1,24 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Rewind.Desktop.Views.SettingsView">
+  <Grid ColumnDefinitions="220,*">
+    <StackPanel Margin="24,28,8,0" Spacing="4">
+      <TextBlock Text="Settings" Classes="h1" Margin="12,0,0,16" />
+      <ItemsControl ItemsSource="{Binding Sections}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate>
+            <Button Classes="nav" Classes.active="{Binding IsActive}" Margin="0,0,0,4"
+                    Command="{Binding $parent[ItemsControl].DataContext.OpenCommand}"
+                    CommandParameter="{Binding}">
+              <TextBlock Text="{Binding Title}" />
+            </Button>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </StackPanel>
+
+    <ScrollViewer Grid.Column="1">
+      <ContentControl Content="{Binding SelectedSection.Page}" Margin="32,28,32,32" Width="640" HorizontalAlignment="Left" />
+    </ScrollViewer>
+  </Grid>
+</UserControl>

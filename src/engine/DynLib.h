@@ -19,7 +19,11 @@ public:
     bool load(const std::string& path) {
         unload(); // Unload previous if any
 #ifdef _WIN32
-        _handle = LoadLibrary(path.c_str());
+        // Paths arrive as UTF-8 (the libretro convention), Windows wants UTF-16.
+        int const length = MultiByteToWideChar(CP_UTF8, 0, path.c_str(), -1, nullptr, 0);
+        std::wstring wide(length > 0 ? length : 1, L'\0');
+        MultiByteToWideChar(CP_UTF8, 0, path.c_str(), -1, &wide[0], length);
+        _handle = LoadLibraryW(wide.c_str());
 #else
         _handle = dlopen(path.c_str(), RTLD_LAZY);
 #endif

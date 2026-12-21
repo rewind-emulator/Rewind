@@ -1,0 +1,96 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Rewind.Desktop.Views.LibraryView">
+  <Grid ColumnDefinitions="*,320">
+    <DockPanel Margin="32,28,16,0">
+      <StackPanel DockPanel.Dock="Top" Spacing="16" Margin="0,0,0,20">
+        <StackPanel Orientation="Horizontal" Spacing="12">
+          <TextBlock Text="{Binding Title}" Classes="h1" />
+          <TextBlock Text="{Binding CountText}" Classes="muted" VerticalAlignment="Bottom" Margin="0,0,0,4" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding !HasNoFolders}">
+          <Button Classes="ghost" Content="Add folder" Command="{Binding Catalog.AddFolderCommand}" />
+          <Button Classes="ghost" Content="Rescan" Command="{Binding Catalog.ScanCommand}" />
+          <TextBlock Text="{Binding Catalog.StatusText}" Classes="muted small" VerticalAlignment="Center" MaxWidth="420" TextWrapping="Wrap" />
+        </StackPanel>
+        <Grid ColumnDefinitions="*,200" ColumnSpacing="12">
+          <TextBox Text="{Binding SearchText}" Watermark="Search games" Padding="12,10" />
+          <ComboBox Grid.Column="1" ItemsSource="{Binding Systems}" SelectedItem="{Binding SelectedSystem}"
+                    HorizontalAlignment="Stretch" Padding="12,10" />
+        </Grid>
+      </StackPanel>
+
+      <Grid>
+        <StackPanel IsVisible="{Binding IsEmpty}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
+          <TextBlock Text="{Binding EmptyText}" Classes="muted" HorizontalAlignment="Center" />
+          <Button Classes="accent" Content="Add game folder" HorizontalAlignment="Center"
+                  IsVisible="{Binding HasNoFolders}" Command="{Binding Catalog.AddFolderCommand}" />
+        </StackPanel>
+        <ScrollViewer>
+          <ItemsControl ItemsSource="{Binding Games}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Button Classes="plain" Width="156" Margin="0,0,16,18"
+                        Command="{Binding $parent[ItemsControl].DataContext.SelectCommand}"
+                        CommandParameter="{Binding}">
+                  <StackPanel Spacing="6">
+                    <Border Classes="cover" Classes.selected="{Binding IsSelected}"
+                            Width="156" Height="208" Background="{Binding CoverColor}">
+                      <Grid>
+                        <TextBlock Text="{Binding Initial}" FontSize="68" FontWeight="Bold" Foreground="White" Opacity="0.85"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="8" IsVisible="{Binding HasSyncBadge}"
+                                Background="{DynamicResource SidebarBrush}" CornerRadius="10" Padding="7,2">
+                          <Grid>
+                            <TextBlock Text="✓" IsVisible="{Binding IsSynced}" Foreground="{DynamicResource SuccessBrush}" FontWeight="Bold" />
+                            <TextBlock Text="↑" IsVisible="{Binding IsUploading}" Foreground="{DynamicResource AccentBrush}" FontWeight="Bold" />
+                            <TextBlock Text="!" IsVisible="{Binding IsConflict}" Foreground="{DynamicResource WarningBrush}" FontWeight="Bold" />
+                            <TextBlock Text="–" IsVisible="False" />
+                          </Grid>
+                        </Border>
+                        <Border HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="8"
+                                Background="{DynamicResource SidebarBrush}" CornerRadius="6" Padding="6,2">
+                          <TextBlock Text="{Binding System}" FontSize="11" Foreground="{DynamicResource TextBrush}" />
+                        </Border>
+                      </Grid>
+                    </Border>
+                    <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" HorizontalAlignment="Left" />
+                  </StackPanel>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+      </Grid>
+    </DockPanel>
+
+    <Border Grid.Column="1" Classes="card" Margin="8,28,24,24" Padding="20" VerticalAlignment="Stretch"
+            IsVisible="{Binding HasSelection}">
+      <StackPanel Spacing="10" DataContext="{Binding SelectedGame}">
+        <Border Classes="cover" Height="260" Background="{Binding CoverColor}">
+          <TextBlock Text="{Binding Initial}" FontSize="96" FontWeight="Bold" Foreground="White" Opacity="0.85"
+                     HorizontalAlignment="Center" VerticalAlignment="Center" />
+        </Border>
+        <TextBlock Text="{Binding Title}" Classes="h2" Margin="0,6,0,0" TextWrapping="Wrap" />
+        <TextBlock Text="{Binding System}" Classes="muted" />
+        <TextBlock Text="{Binding LocationText}" Classes="muted small" TextWrapping="Wrap" MaxLines="3" />
+        <TextBlock Classes="muted small">
+          <Run Text="{Binding PlayTimeText}" /><Run Text=" · Last played " /><Run Text="{Binding LastPlayedText}" />
+        </TextBlock>
+        <Button Classes="accent" Content="Play" HorizontalAlignment="Stretch" Margin="0,8,0,0"
+                Command="{Binding $parent[UserControl].DataContext.PlayCommand}" />
+        <Button Classes="ghost" Content="{Binding FavoriteText}" HorizontalAlignment="Stretch"
+                Command="{Binding $parent[UserControl].DataContext.ToggleFavoriteCommand}" />
+        <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
+          <Ellipse Width="8" Height="8" Fill="{DynamicResource SuccessBrush}" IsVisible="{Binding IsSynced}" VerticalAlignment="Center" />
+          <Ellipse Width="8" Height="8" Fill="{DynamicResource AccentBrush}" IsVisible="{Binding IsUploading}" VerticalAlignment="Center" />
+          <Ellipse Width="8" Height="8" Fill="{DynamicResource WarningBrush}" IsVisible="{Binding IsConflict}" VerticalAlignment="Center" />
+          <TextBlock Text="{Binding SyncText}" Classes="muted small" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+  </Grid>
+</UserControl>

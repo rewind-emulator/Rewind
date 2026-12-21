@@ -1,0 +1,163 @@
+using System.Text.Json;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Rewind.Core.Library;
+using Rewind.Core.Models;
+
+namespace Rewind.Core.Services;
+
+/// <summary>Asks the user for a folder. Each platform head supplies its own.</summary>
+public interface IFolderPicker
+{
+    Task<string?> PickFolderAsync();
+}
+
+/// <summary>
+/// The game library: the folders the user chose and the games found in them, saved in library.json.
+/// Create and use it on the UI thread; only the scan itself runs in the background.
+/// </summary>
+public sealed partial class GameCatalog : ObservableObject
+{
+    private sealed record Saved(List<string> Folders, List<LibraryEntry> Games);
+
+    private static string FilePath => Path.Combine(SaveStore.Root, "library.json");
+
+    private readonly IFolderPicker? _picker;
+    private readonly LibraryWatcher _watcher = new();
+    private readonly SynchronizationContext? _ui = SynchronizationContext.Current;
+    private List<string> _folders = new();
+    private List<LibraryEntry> _entries = new();
+    private bool _scanAgain;
+
+    public GameCatalog(IFolderPicker? picker)
+    {
+        _picker = picker;
+        Load();
+        Publish();
+        _watcher.Changed += () => _ui?.Post(_ => _ = ScanAsync(), null);
+        _watcher.Watch(_folders);
+        _ = ScanAsync();
+    }
+
+    public IReadOnlyList<GameItem> Games { get; private set; } = Array.Empty<GameItem>();
+    public IReadOnlyList<string> Folders => _folders;
+
+    /// <summary>Raised on the UI thread when the games or folders change.</summary>
+    public event Action? Changed;
+
+    [ObservableProperty] private bool _isScanning;
+    [ObservableProperty] private string _statusText = "";
+
+    [RelayCommand]
+    private async Task AddFolderAsync()
+    {
+        if (_picker is null || await _picker.PickFolderAsync() is not { } folder) return;
+        if (_folders.Contains(folder, StringComparer.OrdinalIgnoreCase)) return;
+        _folders = _folders.Append(folder).ToList();
+        FoldersChanged();
+        await ScanAsync();
+    }
+
+    [RelayCommand]
+    private async Task RemoveFolderAsync(string folder)
+    {
+        _folders = _folders.Where(f => f != folder).ToList();
+        FoldersChanged();
+        await ScanAsync();
+    }
+
+    private void FoldersChanged()
+    {
+        _watcher.Watch(_folders);
+        Save();
+        Changed?.Invoke();
+    }
+
+    [RelayCommand]
+    public async Task ScanAsync()
+    {
+        if (IsScanning) { _scanAgain = true; return; }
+        IsScanning = true;
+        try
+        {
+            do
+            {
+                _scanAgain = false;
+                StatusText = "Scanning…";
+                var folders = _folders.ToList();
+                var known = _entries.ToList();
+                var result = await Task.Run(() => LibraryScanner.Scan(folders, known));
+                if (_scanAgain) continue; // the folders changed meanwhile
+
+                // Favorites and play dates may have changed while the scan ran.
+                var current = _entries.ToDictionary(e => e.Path, StringComparer.OrdinalIgnoreCase);
+                var merged = result.Games.Select(e => current.TryGetValue(e.Path, out var now)
+                    ? e with { Favorite = now.Favorite, LastPlayed = now.LastPlayed } : e).ToList();
+
+                var changed = !merged.SequenceEqual(_entries);
+                _entries = merged;
+                if (changed) { Save(); Publish(); }
+                StatusText = result.Unrecognized == 0 ? "" : $"{result.Unrecognized} disc images could not be identified. "
+                    + "Put them in a folder named after their console.";
+            } while (_scanAgain);
+        }
+        catch (Exception e)
+        {
+            StatusText = $"Scan failed: {e.Message}";
+        }
+        finally { IsScanning = false; }
+    }
+
+    private void Publish()
+    {
+        var games = _entries.Select(entry =>
+        {
+            var item = new GameItem(entry.Title, entry.System, GameSystems.Find(entry.System)?.Color ?? "#495057",
+                0, entry.LastPlayed?.ToLocalTime(), entry.Favorite, SyncState.None)
+            { RomPath = entry.Path, Id = entry.Id, IsMissing = entry.IsMissing };
+            item.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(GameItem.IsFavorite)) Update(item, x => x with { Favorite = item.IsFavorite });
+            };
+            return item;
+        }).ToList();
+
+        Games = games;
+        Changed?.Invoke();
+    }
+
+    public void MarkPlayed(GameItem game)
+    {
+        game.LastPlayed = DateTime.Now;
+        Update(game, x => x with { LastPlayed = DateTime.UtcNow });
+    }
+
+    private void Update(GameItem game, Func<LibraryEntry, LibraryEntry> change)
+    {
+        var i = _entries.FindIndex(e => e.Path == game.RomPath);
+        if (i < 0) return;
+        _entries[i] = change(_entries[i]);
+        Save();
+    }
+
+    private void Load()
+    {
+        try
+        {
+            if (SaveStore.Read(FilePath) is not { } data) return;
+            if (JsonSerializer.Deserialize<Saved>(data) is not { } saved) return;
+            _folders = saved.Folders;
+            _entries = saved.Games;
+        }
+        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
+        {
+            StatusText = "The saved library could not be read; scan your folders again.";
+        }
+    }
+
+    private void Save()
+    {
+        try { SaveStore.Write(FilePath, JsonSerializer.SerializeToUtf8Bytes(new Saved(_folders, _entries))); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { StatusText = $"Could not save the library: {e.Message}"; }
+    }
+}

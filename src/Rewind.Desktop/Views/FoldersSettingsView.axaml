@@ -1,0 +1,28 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Rewind.Desktop.Views.FoldersSettingsView">
+  <StackPanel Spacing="14">
+    <TextBlock Text="Game folders" Classes="h2" />
+    <TextBlock Classes="muted" TextWrapping="Wrap"
+               Text="Rewind searches these folders and their subfolders. Removing a folder here does not delete any file." />
+    <ItemsControl ItemsSource="{Binding Folders}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate>
+          <Border Classes="card" Padding="14" Margin="0,0,0,8">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+              <TextBlock Text="{Binding}" VerticalAlignment="Center" TextWrapping="Wrap" />
+              <Button Grid.Column="1" Classes="ghost" Content="Remove"
+                      Command="{Binding $parent[UserControl].DataContext.Catalog.RemoveFolderCommand}"
+                      CommandParameter="{Binding}" />
+            </Grid>
+          </Border>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <StackPanel Orientation="Horizontal" Spacing="10">
+      <Button Classes="accent" Content="Add folder" Command="{Binding Catalog.AddFolderCommand}" />
+      <Button Classes="ghost" Content="Rescan" Command="{Binding Catalog.ScanCommand}" />
+    </StackPanel>
+    <TextBlock Text="{Binding Catalog.StatusText}" Classes="muted small" TextWrapping="Wrap" />
+  </StackPanel>
+</UserControl>

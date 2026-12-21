@@ -1,0 +1,46 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Rewind.Desktop.Views.PlayerView">
+  <DockPanel>
+    <Border DockPanel.Dock="Top" Padding="20,14" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
+      <DockPanel>
+        <Button DockPanel.Dock="Left" Classes="ghost" Content="← Library" Command="{Binding BackCommand}" Margin="0,0,16,0" />
+        <Button DockPanel.Dock="Right" Classes="ghost" Content="{Binding PauseText}" Command="{Binding TogglePauseCommand}" IsVisible="{Binding CanControl}" />
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock Text="{Binding Title}" Classes="h2" />
+          <TextBlock Text="{Binding SystemName}" Classes="muted small" />
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <Border DockPanel.Dock="Bottom" Padding="20,14" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" IsVisible="{Binding CanControl}">
+          <ComboBox ItemsSource="{Binding Slots}" SelectedItem="{Binding Slot}" Width="90" />
+          <Button Classes="ghost" Content="Save state" Command="{Binding SaveStateCommand}" />
+          <Button Classes="ghost" Content="Load state" Command="{Binding LoadStateCommand}" />
+          <Button Classes="ghost" Content="Reset" Command="{Binding ResetCommand}" />
+        </StackPanel>
+        <TextBlock Text="{Binding StatusMessage}" TextWrapping="Wrap" Classes="muted" VerticalAlignment="Center" />
+      </DockPanel>
+    </Border>
+
+    <StackPanel DockPanel.Dock="Bottom" Spacing="10" Margin="32,0,32,16" HorizontalAlignment="Center"
+                IsVisible="{Binding Download, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <Button Classes="accent" HorizontalAlignment="Center" Content="Download and play"
+              Command="{Binding DownloadAndPlayCommand}" IsEnabled="{Binding Download.CanAct}" />
+      <ProgressBar Width="320" Maximum="100" Value="{Binding Download.Progress}" IsVisible="{Binding Download.IsBusy}" />
+      <TextBlock Text="{Binding Download.Status}" Classes="muted small" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="480" />
+    </StackPanel>
+
+    <Viewbox Margin="32" Stretch="Uniform">
+      <Border Width="256" Height="240" Background="Black" ClipToBounds="True">
+        <Grid>
+          <Image x:Name="Screen" Stretch="Fill" RenderOptions.BitmapInterpolationMode="None" />
+          <TextBlock x:Name="Message" Text="{Binding ScreenMessage}" Foreground="#AAAAAA" FontSize="11" Margin="16"
+                     TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center" HorizontalAlignment="Center" />
+        </Grid>
+      </Border>
+    </Viewbox>
+  </DockPanel>
+</UserControl>

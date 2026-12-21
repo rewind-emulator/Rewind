@@ -1,0 +1,32 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Rewind.Desktop.Views.VideoSettingsView">
+  <StackPanel Spacing="4">
+    <TextBlock Text="Video" Classes="h2" />
+    <TextBlock Text="How the game picture is drawn." Classes="muted" Margin="0,0,0,12" />
+
+    <Border Classes="card" Padding="20,8">
+      <StackPanel>
+        <Grid ColumnDefinitions="*,220" Margin="0,10">
+          <StackPanel><TextBlock Text="Scaling" /><TextBlock Text="How the picture fits the window" Classes="muted small" /></StackPanel>
+          <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{Binding ScalingModes}" SelectedItem="{Binding Settings.Scaling}" />
+        </Grid>
+        <Border Height="1" Background="{DynamicResource LineBrush}" />
+        <Grid ColumnDefinitions="*,220" Margin="0,10">
+          <StackPanel><TextBlock Text="Filter" /><TextBlock Text="Pixel sharpness and CRT effects" Classes="muted small" /></StackPanel>
+          <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{Binding Filters}" SelectedItem="{Binding Settings.Filter}" />
+        </Grid>
+        <Border Height="1" Background="{DynamicResource LineBrush}" />
+        <Grid ColumnDefinitions="*,Auto" Margin="0,10">
+          <StackPanel><TextBlock Text="V-Sync" /><TextBlock Text="Prevents screen tearing" Classes="muted small" /></StackPanel>
+          <ToggleSwitch Grid.Column="1" OnContent="" OffContent="" IsChecked="{Binding Settings.VSync}" />
+        </Grid>
+        <Border Height="1" Background="{DynamicResource LineBrush}" />
+        <Grid ColumnDefinitions="*,Auto" Margin="0,10">
+          <StackPanel><TextBlock Text="Show FPS" /><TextBlock Text="Frame counter in the corner while playing" Classes="muted small" /></StackPanel>
+          <ToggleSwitch Grid.Column="1" OnContent="" OffContent="" IsChecked="{Binding Settings.ShowFps}" />
+        </Grid>
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</UserControl>

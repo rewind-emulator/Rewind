@@ -1,0 +1,112 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Rewind.Core.Models;
+using Rewind.Core.Services;
+
+namespace Rewind.Core.ViewModels;
+
+public enum LibraryFilter { All, Recent, Favorites }
+
+public partial class LibraryViewModel : ObservableObject
+{
+    public const string AllSystems = "All systems";
+
+    private readonly GameCatalog _catalog;
+    private readonly INavigator _nav;
+    private readonly LibraryFilter _filter;
+
+    public LibraryViewModel(GameCatalog catalog, INavigator nav, LibraryFilter filter, string title, string emptyText)
+    {
+        _catalog = catalog;
+        _nav = nav;
+        _filter = filter;
+        Title = title;
+        EmptyText = emptyText;
+        catalog.Changed += OnCatalogChanged;
+        OnCatalogChanged();
+    }
+
+    public string Title { get; }
+    public string EmptyText { get; }
+    public ObservableCollection<string> Systems { get; } = new();
+    public GameCatalog Catalog => _catalog;
+    public bool HasNoFolders => _filter == LibraryFilter.All && _catalog.Folders.Count == 0;
+    public ObservableCollection<GameItem> Games { get; } = new();
+
+    [ObservableProperty] private string _searchText = "";
+    [ObservableProperty] private string _selectedSystem = AllSystems;
+
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasSelection))]
+    private GameItem? _selectedGame;
+
+    public bool HasSelection => SelectedGame is not null;
+    public bool IsEmpty => Games.Count == 0;
+    public string CountText => $"{Games.Count} {(Games.Count == 1 ? "game" : "games")}";
+
+    partial void OnSearchTextChanged(string value) => Refresh();
+    partial void OnSelectedSystemChanged(string value) => Refresh();
+
+    private void OnCatalogChanged()
+    {
+        // Offer only the systems that are really in the library.
+        var wanted = _catalog.Games.Select(g => g.System).Distinct().Order().Prepend(AllSystems).ToList();
+        if (!wanted.SequenceEqual(Systems))
+        {
+            var selected = SelectedSystem;
+            Systems.Clear();
+            foreach (var s in wanted) Systems.Add(s);
+            SelectedSystem = wanted.Contains(selected) ? selected : AllSystems;
+            OnPropertyChanged(nameof(SelectedSystem));
+        }
+        OnPropertyChanged(nameof(HasNoFolders));
+        Refresh();
+    }
+
+    public void Refresh()
+    {
+        IEnumerable<GameItem> q = _catalog.Games;
+
+        q = _filter switch
+        {
+            LibraryFilter.Recent => q.Where(g => g.LastPlayed is not null).OrderByDescending(g => g.LastPlayed).Take(8),
+            LibraryFilter.Favorites => q.Where(g => g.IsFavorite),
+            _ => q.OrderBy(g => g.Title),
+        };
+        if (SelectedSystem is not (null or AllSystems)) q = q.Where(g => g.System == SelectedSystem);
+        if (!string.IsNullOrWhiteSpace(SearchText))
+            q = q.Where(g => g.Title.Contains(SearchText.Trim(), StringComparison.OrdinalIgnoreCase));
+
+        var previous = SelectedGame?.RomPath;
+        Games.Clear();
+        foreach (var g in q) Games.Add(g);
+
+        Select(Games.FirstOrDefault(g => g.RomPath == previous) ?? Games.FirstOrDefault());
+
+        OnPropertyChanged(nameof(IsEmpty));
+        OnPropertyChanged(nameof(CountText));
+    }
+
+    [RelayCommand]
+    private void Select(GameItem? game)
+    {
+        // Game objects are shared between the Library/Recent/Favorites pages, so clear all marks first.
+        foreach (var g in _catalog.Games) g.IsSelected = false;
+        SelectedGame = game;
+        if (game is not null) game.IsSelected = true;
+    }
+
+    [RelayCommand]
+    private void Play()
+    {
+        if (SelectedGame is not null) _nav.Play(SelectedGame);
+    }
+
+    [RelayCommand]
+    private void ToggleFavorite()
+    {
+        if (SelectedGame is null) return;
+        SelectedGame.IsFavorite = !SelectedGame.IsFavorite;
+        if (_filter == LibraryFilter.Favorites) Refresh();
+    }
+}

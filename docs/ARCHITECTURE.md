@@ -19,28 +19,17 @@
 maintained C++ library built specifically for writing libretro frontends. Rewind wraps
 it in a thin C# layer.
 
-## UI framework & Linux strategy
+## UI framework strategy
 
-The desktop/mobile UI is built with **[.NET MAUI](https://dotnet.microsoft.com/apps/maui)**,
-which reaches Windows, macOS, Android, and iOS — but has no Linux target and none is
-planned by Microsoft.
+Two UI heads share one UI-agnostic core:
 
-If/when Linux support is worth doing, the plan is **not** to try to stretch MAUI onto it.
-Instead:
+- **Desktop (Windows, macOS, Linux)** - **[Avalonia](https://avaloniaui.net/)**.
+- **Mobile (Android, iOS)** - **[.NET MAUI](https://dotnet.microsoft.com/apps/maui)**.
+- **`Rewind.Core`** - shared class library: P/Invoke wrapper, `EmulatorSession`,
+  view-models, settings, library. No UI types leak into it.
 
-- All application logic, state, and view-models stay in a UI-agnostic shared project (no
-  MAUI types leak into it).
-- MAUI is the View layer for Windows/macOS/mobile.
-- A separate **[Avalonia](https://avaloniaui.net/)**-based View layer — which does support
-  Linux natively — would be added as a second UI head, binding to the same shared
-  view-models.
-
-This was chosen over adopting [Uno Platform](https://platform.uno/) as a MAUI replacement,
-and over Uno's `.NET MAUI Embedding` (which only re-exposes MAUI *controls* inside an Uno
-host on the platforms MAUI already reaches — it does not bring MAUI itself to Linux).
-Keeping MAUI as the primary framework and adding Avalonia only where Linux is actually
-needed keeps the primary platforms on the more mainstream, better-supported toolkit
-without giving up a real path to Linux later.
+Mobile caveats (for later): iOS forbids loading code dynamically, so cores must be
+statically linked into the app; Android needs the engine compiled to `.so` with the NDK.
 
 ## Core concepts (for reference)
 
@@ -88,7 +77,7 @@ were registered ahead of time.
 - ✅ **Initial validation** — the official lrcpp SDL2 sample was built with MSVC and
   successfully ran a real NES core (`FCEUmm`) against a legal test ROM (`nestest.nes`):
   256×240 video, audio, and input all worked correctly.
-- 🔨 **In progress** — writing a thin C# shell (`native/RewindCore.cpp`) that, instead of
+- 🔨 **In progress** — the thin C# shell (`src/engine/RewindCore.cpp`) that, instead of
   drawing directly to the screen like the SDL2 sample did, keeps the latest video/audio
   frame in memory and exposes it to C# through a handful of simple `extern "C"`
   functions.
@@ -98,8 +87,10 @@ were registered ahead of time.
 | Phase | Systems | Notes |
 |---|---|---|
 | Phase 1 (starting point) | NES, SNES, Game Boy, Genesis, Atari 2600 | Software-rendered, no GPU required. |
-| Phase 2 (later) | PS1, N64, PSP | Needs accelerated graphics rendering (OpenGL). |
-| Out of scope | Original Xbox, GameCube, Saturn, Dreamcast | Too heavy, or not realistically part of the libretro ecosystem. |
+| Phase 2 (later) | PS1, N64, Saturn, Dreamcast, GBA | Needs hardware rendering (OpenGL/Vulkan) from the frontend. |
+| Phase 3 (later) | PS2, GameCube | 6th generation; heavy, desktop only. |
+| Unresolved | Original Xbox | No libretro core exists. |
+| Later decision | 7th generation (PS3, Wii, Xbox 360) | Decide after 6th generation works. |
 
 ## Folder structure
 
@@ -107,7 +98,9 @@ were registered ahead of time.
 Rewind/
 ├── src/
 │   ├── engine/          ← our C++ code (the bridge to libretro)
-│   └── app/             ← the C# application (later)
+│   ├── Rewind.Core/     ← shared C# library (P/Invoke, EmulatorSession, view-models)
+│   ├── Rewind.Desktop/  ← Avalonia UI
+│   └── Rewind.Mobile/   ← MAUI UI (Android/iOS, later)
 ├── third-party/
 │   ├── lrcpp/           ← external library (the core engine), vendored as a submodule
 │   └── sdl2/            ← only for early prototyping (not committed, see CONTRIBUTING.md)
@@ -122,6 +115,28 @@ Rewind/
 ## Tools used
 
 - **lrcpp** — the libretro integration engine (MIT).
-- **SDL2** — used only for the early prototype; the final app uses .NET MAUI (Avalonia
-  for a Linux UI head, if/when that's built — see "UI framework & Linux strategy" above).
+- **SDL2** — used only for the early prototype; the final apps use Avalonia (desktop)
+  and .NET MAUI (mobile) — see "UI framework strategy" above.
 - **.NET / C#** — the UI and application-logic layer.
+
+## Emulator checklist (what a frontend needs)
+
+1. **Core layer** - `Rewind.Core` + `EmulatorSession`; expose audio and input in C#; support cores that need ROM data in memory (not just a path).
+2. **Video** - pixel-format conversion (0RGB1555 / XRGB8888 / RGB565) to BGRA, aspect ratio, scaling, shaders later.
+3. **Game loop** - dedicated thread, fixed timing from the core's FPS, frame pacing.
+4. **Audio** - output device, ring buffer, resampling, sync to audio.
+5. **Input** - keyboard + gamepad, per-port mapping, remapping UI.
+6. **Environment callbacks** - system/save/core directories, variables (core options), rumble, etc.
+7. **Persistence** - save states, battery saves (SRAM), rewind, cheats.
+8. **Library** - ROM scanning, core auto-selection by extension, box art, recents, favorites.
+9. **Core management** - bundling/downloading cores, per-platform paths.
+10. **Settings** - video, audio, controls, core options.
+11. **Packaging** - installers per platform; mobile (static cores on iOS, NDK on Android).
+
+## Licensing
+
+Rewind is meant to be sellable later, so every bundled or downloaded core needs a license that allows commercial
+distribution. Several popular cores (for example Snes9x and Genesis Plus GX) use non-commercial terms and must be
+replaced. Each entry in `cores.json` records its license, and the list is reviewed before any paid release.
+Decisions to make early: the app's own license (GPLv3 today), whether cores run in-process or in a separate
+process, and a contributor agreement if outside contributions are accepted. Get legal advice before selling.

@@ -11,7 +11,7 @@ zero-config interface.
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![Status](https://img.shields.io/badge/status-pre--alpha-orange.svg)](#project-status)
-[![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS-lightgrey.svg)](#roadmap)
+[![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg)](#roadmap)
 [![Releases](https://img.shields.io/badge/releases-none%20yet-lightgrey.svg)](#releases)
 
 [Features](#features) •
@@ -38,8 +38,8 @@ but as a native desktop *and* mobile app.
 
 - 🎮 **One frontend, many consoles** — powered by [libretro](https://www.libretro.com/)
   cores, the same emulation backends used by RetroArch.
-- 🖥️ **Native, not Electron** — the UI is built with [.NET MAUI](https://dotnet.microsoft.com/apps/maui),
-  giving Rewind a genuinely native look and feel on every platform it targets.
+- 🖥️ **Native, not Electron** — desktop UI with [Avalonia](https://avaloniaui.net/), mobile UI with
+  [.NET MAUI](https://dotnet.microsoft.com/apps/maui), both sharing one C# core.
 - 🧩 **No core soup** — Rewind talks to libretro cores directly through
   [lrcpp](https://github.com/leiradel/lrcpp) instead of shelling out to a separate
   emulator process.
@@ -61,25 +61,23 @@ were ruled out along the way), see [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md
 | Phase | Target | Systems | Status |
 |---|---|---|---|
 | 1 | Desktop (Windows, macOS) | NES, SNES, Game Boy, Genesis, Atari 2600 | 🔨 In progress |
-| 2 | Desktop | PS1, N64, PSP (GPU-accelerated cores) | ⏳ Planned |
-| 3 | Mobile (Android, iOS) | Phase 1 systems | ⏳ Planned |
+| 2 | Desktop | PS1, N64, Saturn, Dreamcast, GBA (GPU-accelerated cores) | ⏳ Planned |
+| 3 | Desktop | PS2, GameCube (6th generation, needs strong hardware) | ⏳ Planned |
+| 4 | Mobile (Android, iOS) | Systems that run well on phones | ⏳ Planned |
 
-Systems like the original Xbox, GameCube, Saturn, or Dreamcast are out of scope — they're
-either too heavy for a lightweight frontend or not realistically supported by the
-libretro ecosystem.
+Goal: full support up to the 6th console generation. The original Xbox has no libretro core, so it is
+unresolved. 7th generation (PS3, Wii, Xbox 360) is a later decision. Only cores whose licenses allow
+commercial distribution are used (see [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md#licensing)).
 
-> **Linux?** Not on the roadmap above since [.NET MAUI](https://dotnet.microsoft.com/apps/maui)
-> (the primary UI framework) doesn't target it. If Linux support gets built, it'll be a
-> separate Avalonia-based UI head sharing the same core — see
-> [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md#ui-framework--linux-strategy).
+> **Linux?** Comes for free with the Avalonia desktop head.
 
 ## Built with
 
 - **[libretro](https://www.libretro.com/)** — the emulation core API/ecosystem.
 - **[lrcpp](https://github.com/leiradel/lrcpp)** — a C++ wrapper around the libretro C
   API, vendored here as a git submodule.
-- **[.NET MAUI](https://dotnet.microsoft.com/apps/maui)** — the cross-platform, native UI framework for
-  the desktop and mobile app.
+- **[Avalonia](https://avaloniaui.net/)** — desktop UI (Windows, macOS, Linux).
+- **[.NET MAUI](https://dotnet.microsoft.com/apps/maui)** — mobile UI (Android, iOS).
 - **C# / .NET** — application logic and UI layer.
 
 ## Building from source

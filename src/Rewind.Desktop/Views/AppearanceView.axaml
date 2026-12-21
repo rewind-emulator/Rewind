@@ -1,0 +1,56 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Rewind.Desktop.Views.AppearanceView">
+  <StackPanel Spacing="4">
+    <TextBlock Text="Appearance" Classes="h2" />
+    <TextBlock Text="Pick a colour theme and how the app is laid out." Classes="muted" />
+
+    <TextBlock Text="THEME" Classes="label" />
+    <ItemsControl ItemsSource="{Binding Themes}">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate>
+          <Button Classes="plain" Margin="0,0,14,14"
+                  Command="{Binding $parent[ItemsControl].DataContext.SelectThemeCommand}"
+                  CommandParameter="{Binding}">
+            <Border Classes="option" Classes.selected="{Binding IsSelected}" Width="170" Background="{DynamicResource SurfaceBrush}">
+              <StackPanel Spacing="10">
+                <Border Height="76" CornerRadius="6" Background="{Binding Back}" Padding="8">
+                  <StackPanel Spacing="6">
+                    <Border Height="10" Width="70" CornerRadius="3" Background="{Binding Text}" Opacity="0.8" HorizontalAlignment="Left" />
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <Border Width="30" Height="34" CornerRadius="4" Background="{Binding Card}" />
+                      <Border Width="30" Height="34" CornerRadius="4" Background="{Binding Card}" />
+                      <Border Width="30" Height="34" CornerRadius="4" Background="{Binding Accent}" />
+                    </StackPanel>
+                  </StackPanel>
+                </Border>
+                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" HorizontalAlignment="Left" Foreground="{DynamicResource TextBrush}" />
+              </StackPanel>
+            </Border>
+          </Button>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+
+    <TextBlock Text="LAYOUT" Classes="label" />
+    <ItemsControl ItemsSource="{Binding Layouts}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate>
+          <Button Classes="plain" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Margin="0,0,0,10"
+                  Command="{Binding $parent[ItemsControl].DataContext.SelectLayoutCommand}"
+                  CommandParameter="{Binding}">
+            <Border Classes="option" Classes.selected="{Binding IsSelected}" Background="{DynamicResource SurfaceBrush}">
+              <StackPanel Spacing="2" HorizontalAlignment="Left">
+                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" />
+                <TextBlock Text="{Binding Description}" Classes="muted small" />
+              </StackPanel>
+            </Border>
+          </Button>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+  </StackPanel>
+</UserControl>
