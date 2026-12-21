@@ -1,6 +1,6 @@
 namespace Rewind.Core.Services;
 
-/// <summary>Where one game's saves live on disk. Cloud sync will work on this folder.</summary>
+/// <summary>Where one game's saves live on disk.</summary>
 public sealed class SaveStore
 {
     public static string Root => Path.Combine(
@@ -8,14 +8,40 @@ public sealed class SaveStore
 
     public static string SystemFolder => Path.Combine(Root, "system");
 
-    private readonly string _name;
+    private readonly string _root;
+    private readonly string _id;
 
     /// <param name="gameId">The content fingerprint from the library.</param>
-    public SaveStore(string gameId) => _name = gameId;
+    public SaveStore(string gameId, string? root = null)
+    {
+        _id = gameId;
+        _root = root ?? Root;
+        MoveOldLayout();
+    }
 
-    public string SaveFolder => Path.Combine(Root, "saves");
-    public string BatteryPath => Path.Combine(SaveFolder, _name + ".srm");
-    public string StatePath(int slot) => Path.Combine(Root, "states", $"{_name}.slot{slot}.state");
+    /// <summary>Everything this game has saved. Cloud sync copies this folder.</summary>
+    public string Folder => Path.Combine(_root, "saves", _id);
+    /// <summary>Where the core writes files of its own, such as memory cards.</summary>
+    public string CoreFolder => Path.Combine(Folder, "core");
+    public string BatteryPath => Path.Combine(Folder, "battery.srm");
+    public string StatePath(int slot) => Path.Combine(Folder, "states", $"slot{slot}.state");
+    /// <summary>Notes which core build made a state.</summary>
+    public string StateBuildPath(int slot) => StatePath(slot) + ".core";
+
+    // Earlier versions kept all games together in saves\ and states\.
+    private void MoveOldLayout()
+    {
+        Move(Path.Combine(_root, "saves", _id + ".srm"), BatteryPath);
+        for (var slot = 1; slot <= 5; slot++)
+            Move(Path.Combine(_root, "states", $"{_id}.slot{slot}.state"), StatePath(slot));
+
+        static void Move(string from, string to)
+        {
+            if (!File.Exists(from) || File.Exists(to)) return;
+            Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+            File.Move(from, to);
+        }
+    }
 
     public static byte[]? Read(string path) => File.Exists(path) ? File.ReadAllBytes(path) : null;
 

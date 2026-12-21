@@ -1,6 +1,8 @@
 using System.Text.Json;
 
-namespace Rewind.Core.Updates;
+using Rewind.Core.Updates;
+
+namespace Rewind.Desktop.Platform;
 
 public sealed record GitHubAsset(string Name, string BrowserDownloadUrl, long Size, string? Digest = null);
 public sealed record GitHubRelease(string TagName, IReadOnlyList<GitHubAsset> Assets, bool Draft = false);

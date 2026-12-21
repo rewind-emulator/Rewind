@@ -3,10 +3,12 @@ using System.IO.Compression;
 using System.Text.RegularExpressions;
 using Rewind.Core.Services;
 
-namespace Rewind.Core.Updates;
+using Rewind.Core.Updates;
+
+namespace Rewind.Desktop.Platform;
 
 /// <summary>A standalone emulator that Rewind downloads from its official GitHub releases and starts.</summary>
-public sealed class Emulator : Component
+public sealed class Emulator : ExternalEmulator
 {
     public required string Repo { get; init; }
     public required string AssetPattern { get; init; }
@@ -17,6 +19,9 @@ public sealed class Emulator : Component
     /// <summary>Anything the program needs before it can start without asking questions. Runs before every launch with the
     /// program folder, and returns extra arguments.</summary>
     public Func<string, string[]>? Prepare { get; init; }
+
+    /// <summary>Why this file cannot be started, or null when it can.</summary>
+    public Func<string, string?>? Refuse { get; init; }
 
     private static Process? _running;
 
@@ -56,12 +61,14 @@ public sealed class Emulator : Component
         finally { Directory.Delete(temp, true); }
     }
 
-    public void Launch(string gamePath)
+    public override string Launch(string gamePath)
     {
+        if (Refuse?.Invoke(gamePath) is { } reason) return reason;
         if (_running is { HasExited: false }) throw new InvalidOperationException("A game is already running. Close it first.");
         var extra = Prepare?.Invoke(Folder) ?? Array.Empty<string>();
         var start = new ProcessStartInfo(ExecutablePath) { WorkingDirectory = Folder, UseShellExecute = false };
         foreach (var argument in Arguments(gamePath).Concat(extra)) start.ArgumentList.Add(argument);
         _running = Process.Start(start);
+        return $"Running in {Name}. It has its own window and settings.";
     }
 }

@@ -25,23 +25,25 @@ public partial class MainViewModel : ObservableObject, INavigator
 
     private readonly Func<int, double, IAudioOutput>? _createAudio;
 
-    public MainViewModel(AppSettings settings, Func<int, double, IAudioOutput>? createAudio = null, IFolderPicker? folderPicker = null, IAppInstaller? installer = null)
+    public MainViewModel(AppSettings settings, IPlatformServices platform, Func<int, double, IAudioOutput>? createAudio = null, IFolderPicker? folderPicker = null)
     {
         _createAudio = createAudio;
-        Updates = new UpdatesViewModel(settings, new Downloads(), installer);
+        Updates = new UpdatesViewModel(settings, new Downloads(), platform);
         Settings = settings;
         CloudSync = new CloudSyncViewModel(settings);
 
         _catalog = new GameCatalog(folderPicker);
         var catalog = _catalog;
+        var playable = platform.Components.SelectMany(c => c.Systems).ToHashSet();
+        Func<GameItem, bool> shown = platform.ShowsUnplayableGames ? _ => true : g => playable.Contains(g.System);
         NavItems = new ObservableCollection<NavItem>
         {
             new("Library",   "M3,3H11V11H3Z M13,3H21V11H13Z M3,13H11V21H3Z M13,13H21V21H13Z",
-                new LibraryViewModel(catalog, this, LibraryFilter.All, "Library", "No games to show.")),
+                new LibraryViewModel(catalog, this, LibraryFilter.All, "Library", "No games to show.", shown)),
             new("Recent",    "F0 M12,2A10,10 0 1 0 12,22A10,10 0 1 0 12,2Z M11,6H13V11.6L16.6,13.7L15.6,15.4L11,12.7Z",
-                new LibraryViewModel(catalog, this, LibraryFilter.Recent, "Recent", "Games you play show up here.")),
+                new LibraryViewModel(catalog, this, LibraryFilter.Recent, "Recent", "Games you play show up here.", shown)),
             new("Favorites", "M12,2L15,9L22,9.5L16.5,14L18.5,21L12,17L5.5,21L7.5,14L2,9.5L9,9Z",
-                new LibraryViewModel(catalog, this, LibraryFilter.Favorites, "Favorites", "Star a game to keep it here.")),
+                new LibraryViewModel(catalog, this, LibraryFilter.Favorites, "Favorites", "Star a game to keep it here.", shown)),
             new("Settings",  "M4,6H20V8H4Z M4,11H20V13H4Z M4,16H20V18H4Z",
                 new SettingsViewModel(settings, CloudSync, _bindings, catalog, Updates)),
         };

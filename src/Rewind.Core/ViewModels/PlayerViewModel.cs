@@ -2,7 +2,6 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Rewind.Core.Emulation;
 using Rewind.Core.Models;
-using Rewind.Core.Library;
 using Rewind.Core.Services;
 using Rewind.Core.Updates;
 
@@ -60,18 +59,9 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
         if (!_closed && item.Component.Installed is not null) _nav.Play(Game);
     }
 
-    private void StartExternal(Emulator emulator)
+    private void StartExternal(ExternalEmulator emulator)
     {
-        try
-        {
-            if (emulator.Key == "xemu" && !XboxDisc.CanXemuRead(Game.RomPath!))
-            {
-                ScreenMessage = "xemu only reads XISO images. Convert this full disc dump or extracted folder first.";
-                return;
-            }
-            emulator.Launch(Game.RomPath!);
-            ScreenMessage = $"Running in {emulator.Name}. It has its own window and settings.";
-        }
+        try { ScreenMessage = emulator.Launch(Game.RomPath!); }
         catch (Exception e) { ScreenMessage = $"{emulator.Name} could not start: {e.Message}"; }
     }
 
@@ -82,7 +72,7 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
             ScreenMessage = "The game file was not found.";
             return;
         }
-        var component = ComponentCatalog.ForSystem(Game.System);
+        var component = _updates.Components.Select(i => i.Component).FirstOrDefault(c => c.Systems.Contains(Game.System));
         if (component is null)
         {
             ScreenMessage = $"{Game.System} games cannot be played yet.";
@@ -94,17 +84,18 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
             ScreenMessage = $"{component.Name} is needed to play {Game.System} games.";
             return;
         }
-        if (component is Emulator emulator)
+        if (component is ExternalEmulator emulator)
         {
             StartExternal(emulator);
             return;
         }
-        var core = ((LibretroCore)component).DllPath!;
+        var core = ((CoreComponent)component).LibraryPath!;
         var latency = _settings.LatencyMs;
 
         Runner = new EmulationRunner(core, Game.RomPath, Game.Id,
             _createAudio is null ? null : rate => _createAudio(rate, latency),
-            _settings.Muted ? 0f : (float)(_settings.Volume / 100), latency, Game.System == "Nintendo 64");
+            _settings.Muted ? 0f : (float)(_settings.Volume / 100), latency, Game.System == "Nintendo 64",
+            $"{component.Key} {component.Installed.Id}".Trim());
         Runner.Failed += message => OnUi(() => ScreenMessage = message);
         Runner.Status += message => OnUi(() => StatusMessage = message);
         StatusMessage = Game.System == "Nintendo 64"

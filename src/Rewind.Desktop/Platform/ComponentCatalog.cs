@@ -1,6 +1,9 @@
 using Microsoft.Win32;
+using Rewind.Core.Library;
 
-namespace Rewind.Core.Updates;
+using Rewind.Core.Updates;
+
+namespace Rewind.Desktop.Platform;
 
 /// <summary>Which program plays which console. One default per console; the user never has to choose.</summary>
 public static class ComponentCatalog
@@ -43,6 +46,8 @@ public static class ComponentCatalog
             Repo = "xemu-project/xemu", AssetPattern = @"^xemu-[0-9.]+-windows-x86_64\.zip$",
             Executable = "xemu.exe", PortableMarker = "xemu.toml",
             Arguments = game => new[] { "-dvd_path", game, "-full-screen" },
+            Refuse = game => XboxDisc.CanXemuRead(game) ? null
+                : "xemu only reads XISO images. Convert this full disc dump or extracted folder first.",
         },
         new Emulator
         {
@@ -69,6 +74,4 @@ public static class ComponentCatalog
 
         return XeniaProfile.SignInArguments(folder, XeniaProfile.Ensure(folder));
     }
-
-    public static Component? ForSystem(string system) => All.FirstOrDefault(c => c.Systems.Contains(system));
 }

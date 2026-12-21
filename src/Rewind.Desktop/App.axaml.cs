@@ -6,6 +6,7 @@ using Avalonia.Styling;
 using Rewind.Core.Services;
 using Rewind.Core.ViewModels;
 using Rewind.Desktop.Audio;
+using Rewind.Desktop.Platform;
 using Rewind.Desktop.Views;
 
 namespace Rewind.Desktop;
@@ -28,7 +29,7 @@ public partial class App : Application
             };
 
             var window = new MainWindow();
-            window.Show(new MainViewModel(settings, (rate, latency) => new OpenAlOutput(rate, latency), new FolderPicker(window), new WindowsAppInstaller(() => desktop.Shutdown())));
+            window.Show(new MainViewModel(settings, new DesktopServices(() => desktop.Shutdown()), (rate, latency) => new OpenAlOutput(rate, latency), new FolderPicker(window)));
             desktop.MainWindow = window;
         }
         base.OnFrameworkInitializationCompleted();

@@ -20,6 +20,7 @@ public sealed class EmulationRunner : IDisposable
     private readonly bool _n64;
     private readonly CancellationTokenSource _cancel = new();
     private readonly SaveStore _saves;
+    private readonly string _coreBuild;
     private readonly ConcurrentQueue<Action<EmulatorSession>> _commands = new();
     private byte[]? _lastBattery;
     private Thread? _thread;
@@ -29,7 +30,7 @@ public sealed class EmulationRunner : IDisposable
     private readonly float _volume;
     private readonly double _latencyMs;
 
-    public EmulationRunner(string corePath, string romPath, string gameId, Func<int, IAudioOutput>? createAudio = null, float volume = 1f, double latencyMs = 64, bool n64 = false)
+    public EmulationRunner(string corePath, string romPath, string gameId, Func<int, IAudioOutput>? createAudio = null, float volume = 1f, double latencyMs = 64, bool n64 = false, string coreBuild = "")
     {
         _n64 = n64;
         _createAudio = createAudio;
@@ -38,6 +39,7 @@ public sealed class EmulationRunner : IDisposable
         _corePath = corePath;
         _romPath = romPath;
         _saves = new SaveStore(gameId);
+        _coreBuild = coreBuild;
     }
 
     public event Action<PixelFrame>? FrameReady;
@@ -55,13 +57,16 @@ public sealed class EmulationRunner : IDisposable
     {
         if (s.SaveState() is not { } state) { Report("This core cannot save states"); return; }
         SaveStore.Write(_saves.StatePath(slot), state);
+        SaveStore.Write(_saves.StateBuildPath(slot), System.Text.Encoding.UTF8.GetBytes(_coreBuild));
         Report($"Saved state to slot {slot}");
     });
 
     public void LoadState(int slot) => _commands.Enqueue(s =>
     {
         if (SaveStore.Read(_saves.StatePath(slot)) is not { } state) { Report($"Slot {slot} is empty"); return; }
-        Report(s.LoadState(state) ? $"Loaded state from slot {slot}" : "That state does not fit this core");
+        var build = SaveStore.Read(_saves.StateBuildPath(slot)) is { } note ? System.Text.Encoding.UTF8.GetString(note) : _coreBuild;
+        var other = build == _coreBuild ? "" : " It was made with a different core build.";
+        Report((s.LoadState(state) ? $"Loaded state from slot {slot}." : "That state does not fit this core.") + other);
     });
 
     private void Report(string message) => Status?.Invoke(message);
@@ -80,7 +85,8 @@ public sealed class EmulationRunner : IDisposable
         try
         {
             using var session = new EmulatorSession();
-            session.SetDirectories(SaveStore.SystemFolder, _saves.SaveFolder);
+            Directory.CreateDirectory(_saves.CoreFolder);
+            session.SetDirectories(SaveStore.SystemFolder, _saves.CoreFolder);
             if (!session.LoadCore(_corePath)) { Failed?.Invoke($"The core could not be loaded. {session.LastError}"); return; }
             if (!session.LoadGame(_romPath)) { Failed?.Invoke($"The core could not open this game. {session.LastError}"); return; }
             LoadBattery(session);

@@ -16,11 +16,14 @@ public partial class LibraryViewModel : ObservableObject
     private readonly INavigator _nav;
     private readonly LibraryFilter _filter;
 
-    public LibraryViewModel(GameCatalog catalog, INavigator nav, LibraryFilter filter, string title, string emptyText)
+    private readonly Func<GameItem, bool> _shown;
+
+    public LibraryViewModel(GameCatalog catalog, INavigator nav, LibraryFilter filter, string title, string emptyText, Func<GameItem, bool> shown)
     {
         _catalog = catalog;
         _nav = nav;
         _filter = filter;
+        _shown = shown;
         Title = title;
         EmptyText = emptyText;
         catalog.Changed += OnCatalogChanged;
@@ -50,7 +53,7 @@ public partial class LibraryViewModel : ObservableObject
     private void OnCatalogChanged()
     {
         // Offer only the systems that are really in the library.
-        var wanted = _catalog.Games.Select(g => g.System).Distinct().Order().Prepend(AllSystems).ToList();
+        var wanted = _catalog.Games.Where(_shown).Select(g => g.System).Distinct().Order().Prepend(AllSystems).ToList();
         if (!wanted.SequenceEqual(Systems))
         {
             var selected = SelectedSystem;
@@ -65,7 +68,7 @@ public partial class LibraryViewModel : ObservableObject
 
     public void Refresh()
     {
-        IEnumerable<GameItem> q = _catalog.Games;
+        var q = _catalog.Games.Where(_shown);
 
         q = _filter switch
         {

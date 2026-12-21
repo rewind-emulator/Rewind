@@ -1,11 +1,10 @@
 using System.Diagnostics;
 using Microsoft.Win32;
-using Rewind.Core.Updates;
 
-namespace Rewind.Desktop;
+namespace Rewind.Desktop.Platform;
 
 /// <summary>Runs the downloaded setup over this copy of Rewind. Adapted from xemu-manager.</summary>
-public sealed class WindowsAppInstaller : IAppInstaller
+public sealed class WindowsAppInstaller
 {
     // The AppId in installer/Rewind.iss
     private const string UninstallKey =

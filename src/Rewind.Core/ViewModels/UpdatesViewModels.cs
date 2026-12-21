@@ -85,18 +85,19 @@ public partial class ComponentItem : ObservableObject
 public partial class UpdatesViewModel : ObservableObject
 {
     private readonly Downloads _downloads;
-    private readonly AppUpdater _updater = new();
-    private readonly IAppInstaller? _installer;
-    private AppRelease? _release;
+    private readonly IAppUpdates? _updater;
+    private string? _newer;
 
-    public UpdatesViewModel(AppSettings settings, Downloads downloads, IAppInstaller? installer)
+    public UpdatesViewModel(AppSettings settings, Downloads downloads, IPlatformServices platform)
     {
         Settings = settings;
         _downloads = downloads;
-        _installer = installer;
-        Components = ComponentCatalog.All.Select(c => new ComponentItem(c, downloads)).ToList();
-        AppStatus = $"Rewind {AppUpdater.CurrentVersion}";
+        _updater = platform.AppUpdates;
+        Components = platform.Components.Select(c => new ComponentItem(c, downloads)).ToList();
+        AppStatus = _updater is null ? "" : $"Rewind {_updater.CurrentVersion}";
     }
+
+    public bool HasAppUpdates => _updater is not null;
 
     public AppSettings Settings { get; }
     public IReadOnlyList<ComponentItem> Components { get; }
@@ -112,18 +113,21 @@ public partial class UpdatesViewModel : ObservableObject
     {
         if (IsBusy) return;
         IsBusy = true;
-        try
+        if (_updater is not null)
         {
-            _release = await _updater.CheckAsync(_downloads, AppUpdater.CurrentVersion);
-            UpdateAvailable = _release is not null && _installer is not null;
-            AppStatus = _release is null ? $"Rewind {AppUpdater.CurrentVersion} · up to date"
-                : $"Rewind {_release.Version} is available (you have {AppUpdater.CurrentVersion})";
+            try
+            {
+                _newer = await _updater.CheckAsync(_downloads);
+                UpdateAvailable = _newer is not null;
+                AppStatus = _newer is null ? $"Rewind {_updater.CurrentVersion} · up to date"
+                    : $"Rewind {_newer} is available (you have {_updater.CurrentVersion})";
+            }
+            catch (HttpRequestException e) when (e.StatusCode == System.Net.HttpStatusCode.NotFound)
+            {
+                AppStatus = $"Rewind {_updater.CurrentVersion} · no published releases found";
+            }
+            catch (Exception e) { AppStatus = Downloads.Explain(e); }
         }
-        catch (HttpRequestException e) when (e.StatusCode == System.Net.HttpStatusCode.NotFound)
-        {
-            AppStatus = $"Rewind {AppUpdater.CurrentVersion} · no published releases found";
-        }
-        catch (Exception e) { AppStatus = Downloads.Explain(e); }
 
         foreach (var item in Components) await item.CheckAsync();
         IsBusy = false;
@@ -132,13 +136,13 @@ public partial class UpdatesViewModel : ObservableObject
     [RelayCommand]
     private async Task UpdateAppAsync()
     {
-        if (_release is null || _installer is null || IsBusy) return;
+        if (_updater is null || _newer is null || IsBusy) return;
         IsBusy = true;
         try
         {
-            var version = _release.Version;
+            var version = _newer;
             var progress = new Progress<double>(p => AppStatus = $"Downloading Rewind {version}… {p:P0}");
-            _installer.Start(await _updater.DownloadAsync(_downloads, _release, progress));
+            await _updater.InstallAsync(_downloads, progress);
         }
         catch (Exception e) { AppStatus = Downloads.Explain(e); }
         IsBusy = false;

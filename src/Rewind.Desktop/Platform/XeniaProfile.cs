@@ -4,7 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 
-namespace Rewind.Core.Updates;
+namespace Rewind.Desktop.Platform;
 
 /// <summary>Xbox 360 games save under a user profile. This makes one so nobody has to.</summary>
 public static class XeniaProfile
