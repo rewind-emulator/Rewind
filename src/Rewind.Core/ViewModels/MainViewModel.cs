@@ -24,10 +24,12 @@ public partial class MainViewModel : ObservableObject, INavigator
     private readonly IReadOnlyList<BindingRow> _bindings = ControlsSettingsViewModel.Defaults();
 
     private readonly Func<int, double, IAudioOutput>? _createAudio;
+    private readonly IPlatformServices _platform;
 
     public MainViewModel(AppSettings settings, IPlatformServices platform, Func<int, double, IAudioOutput>? createAudio = null, IFolderPicker? folderPicker = null)
     {
         _createAudio = createAudio;
+        _platform = platform;
         Updates = new UpdatesViewModel(settings, new Downloads(), platform);
         Settings = settings;
         CloudSync = new CloudSyncViewModel(settings);
@@ -45,7 +47,7 @@ public partial class MainViewModel : ObservableObject, INavigator
             new("Favorites", "M12,2L15,9L22,9.5L16.5,14L18.5,21L12,17L5.5,21L7.5,14L2,9.5L9,9Z",
                 new LibraryViewModel(catalog, this, LibraryFilter.Favorites, "Favorites", "Star a game to keep it here.", shown)),
             new("Settings",  "M4,6H20V8H4Z M4,11H20V13H4Z M4,16H20V18H4Z",
-                new SettingsViewModel(settings, CloudSync, _bindings, catalog, Updates)),
+                new SettingsViewModel(settings, CloudSync, _bindings, catalog, Updates, platform.Gamepads)),
         };
         _activeNav = NavItems[0];
         Navigate(_activeNav);
@@ -75,7 +77,7 @@ public partial class MainViewModel : ObservableObject, INavigator
     public void Play(GameItem game)
     {
         _catalog.MarkPlayed(game);
-        CurrentPage = new PlayerViewModel(game, this, _bindings, Settings, _createAudio, Updates);
+        CurrentPage = new PlayerViewModel(game, this, _bindings, Settings, _createAudio, Updates, _platform.Gamepads);
     }
 
     public void ExitGame() => Navigate(_activeNav);

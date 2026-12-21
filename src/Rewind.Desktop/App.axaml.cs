@@ -28,8 +28,11 @@ public partial class App : Application
                 if (e.PropertyName == nameof(AppSettings.ThemeName)) ApplyTheme(settings.ThemeName);
             };
 
+            var platform = new DesktopServices(() => desktop.Shutdown());
+            desktop.Exit += (_, _) => platform.Gamepads?.Dispose();
+
             var window = new MainWindow();
-            window.Show(new MainViewModel(settings, new DesktopServices(() => desktop.Shutdown()), (rate, latency) => new OpenAlOutput(rate, latency), new FolderPicker(window)));
+            window.Show(new MainViewModel(settings, platform, (rate, latency) => new OpenAlOutput(rate, latency), new FolderPicker(window)));
             desktop.MainWindow = window;
         }
         base.OnFrameworkInitializationCompleted();

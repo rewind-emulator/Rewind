@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using Rewind.Core.Input;
 using Rewind.Core.Services;
 
 namespace Rewind.Core.Emulation;
@@ -21,6 +22,8 @@ public sealed class EmulationRunner : IDisposable
     private readonly CancellationTokenSource _cancel = new();
     private readonly SaveStore _saves;
     private readonly string _coreBuild;
+    private readonly IGamepads? _gamepads;
+    private readonly bool _stickIsDpad;
     private readonly ConcurrentQueue<Action<EmulatorSession>> _commands = new();
     private byte[]? _lastBattery;
     private Thread? _thread;
@@ -30,7 +33,8 @@ public sealed class EmulationRunner : IDisposable
     private readonly float _volume;
     private readonly double _latencyMs;
 
-    public EmulationRunner(string corePath, string romPath, string gameId, Func<int, IAudioOutput>? createAudio = null, float volume = 1f, double latencyMs = 64, bool n64 = false, string coreBuild = "")
+    public EmulationRunner(string corePath, string romPath, string gameId, Func<int, IAudioOutput>? createAudio = null, float volume = 1f, double latencyMs = 64, bool n64 = false, string coreBuild = "",
+        IGamepads? gamepads = null, bool stickIsDpad = false)
     {
         _n64 = n64;
         _createAudio = createAudio;
@@ -40,6 +44,8 @@ public sealed class EmulationRunner : IDisposable
         _romPath = romPath;
         _saves = new SaveStore(gameId);
         _coreBuild = coreBuild;
+        _gamepads = gamepads;
+        _stickIsDpad = stickIsDpad;
     }
 
     public event Action<PixelFrame>? FrameReady;
@@ -148,31 +154,54 @@ public sealed class EmulationRunner : IDisposable
         }
     }
 
+    // The keyboard is player one; controllers are players one to four.
     private void SendInput(EmulatorSession session)
     {
-        bool Down(GameButton b) => Volatile.Read(ref _buttons[(int)b]);
-        int Axis(GameButton negative, GameButton positive) => (Down(positive) ? short.MaxValue : 0) - (Down(negative) ? short.MaxValue : 0);
+        const short Tilted = 16000;
+        bool Key(GameButton b) => Volatile.Read(ref _buttons[(int)b]);
+        int Keys(GameButton negative, GameButton positive) => (Key(positive) ? short.MaxValue : 0) - (Key(negative) ? short.MaxValue : 0);
 
-        for (var i = 0; i <= (int)GameButton.R2; i++)
+        for (var port = 0; port < IGamepads.Ports; port++)
         {
-            var button = (GameButton)i;
-            var pressed = Down(button);
-            if (_n64)
-            {
-                // The core puts N64's A and B on the joypad's B and Y; the arrows are the analog stick.
-                pressed = button switch
-                {
-                    GameButton.B => Down(GameButton.A),
-                    GameButton.Y => Down(GameButton.B),
-                    GameButton.A or GameButton.X or GameButton.Up or GameButton.Down or GameButton.Left or GameButton.Right => false,
-                    _ => pressed,
-                };
-            }
-            session.SetButton(0, button, pressed);
-        }
+            var pad = _gamepads?.Read(port) ?? default;
+            var keyboard = port == 0;
 
-        if (_n64) session.SetAnalog(0, 0, Axis(GameButton.Left, GameButton.Right), Axis(GameButton.Up, GameButton.Down));
-        session.SetAnalog(0, 1, Axis(GameButton.RightStickLeft, GameButton.RightStickRight), Axis(GameButton.RightStickUp, GameButton.RightStickDown));
+            for (var i = 0; i <= (int)GameButton.R3; i++)
+            {
+                var button = (GameButton)i;
+                var pressed = keyboard && Key(button);
+                if (keyboard && _n64)
+                {
+                    // The core puts N64's A and B on the joypad's B and Y; the arrow keys are the analog stick.
+                    pressed = button switch
+                    {
+                        GameButton.B => Key(GameButton.A),
+                        GameButton.Y => Key(GameButton.B),
+                        GameButton.A or GameButton.X or GameButton.Up or GameButton.Down or GameButton.Left or GameButton.Right => false,
+                        _ => pressed,
+                    };
+                }
+
+                // Consoles without a stick: the left stick steers like the d-pad.
+                pressed |= pad.IsDown(button) || _stickIsDpad && button switch
+                {
+                    GameButton.Up => pad.LeftY < -Tilted,
+                    GameButton.Down => pad.LeftY > Tilted,
+                    GameButton.Left => pad.LeftX < -Tilted,
+                    GameButton.Right => pad.LeftX > Tilted,
+                    _ => false,
+                };
+                session.SetButton(port, button, pressed);
+            }
+
+            var (keyX, keyY) = keyboard && _n64 ? (Keys(GameButton.Left, GameButton.Right), Keys(GameButton.Up, GameButton.Down)) : (0, 0);
+            session.SetAnalog(port, 0, keyX != 0 ? keyX : pad.LeftX, keyY != 0 ? keyY : pad.LeftY);
+
+            var (cX, cY) = keyboard
+                ? (Keys(GameButton.RightStickLeft, GameButton.RightStickRight), Keys(GameButton.RightStickUp, GameButton.RightStickDown))
+                : (0, 0);
+            session.SetAnalog(port, 1, cX != 0 ? cX : pad.RightX, cY != 0 ? cY : pad.RightY);
+        }
     }
 
     // Sound is optional: a missing device must not stop the game.

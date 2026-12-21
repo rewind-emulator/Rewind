@@ -1,3 +1,4 @@
+using Rewind.Core.Input;
 using Rewind.Core.Updates;
 
 namespace Rewind.Core.Services;
@@ -9,6 +10,7 @@ public interface IPlatformServices
     IReadOnlyList<Component> Components { get; }
     /// <summary>Null where a store updates the app.</summary>
     IAppUpdates? AppUpdates { get; }
+    IGamepads? Gamepads { get; }
     /// <summary>False hides games this device cannot run.</summary>
     bool ShowsUnplayableGames { get; }
 }

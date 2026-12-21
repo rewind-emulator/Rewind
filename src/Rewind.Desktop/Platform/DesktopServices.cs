@@ -1,3 +1,4 @@
+using Rewind.Core.Input;
 using Rewind.Core.Services;
 using Rewind.Core.Updates;
 
@@ -9,5 +10,6 @@ public sealed class DesktopServices : IPlatformServices
 
     public IReadOnlyList<Component> Components => ComponentCatalog.All;
     public IAppUpdates? AppUpdates { get; }
+    public IGamepads? Gamepads { get; } = new SdlGamepads();
     public bool ShowsUnplayableGames => true;
 }

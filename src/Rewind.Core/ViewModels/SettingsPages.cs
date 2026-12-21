@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Rewind.Core.Input;
 using Rewind.Core.Emulation;
 using Rewind.Core.Services;
 
@@ -104,7 +105,19 @@ public partial class ControlsSettingsViewModel : ObservableObject
         "I", "J", "K", "L",
     };
 
-    public ControlsSettingsViewModel(IReadOnlyList<BindingRow> rows) => Rows = rows;
+    private readonly IGamepads? _gamepads;
+    private readonly SynchronizationContext? _ui = SynchronizationContext.Current;
+
+    public ControlsSettingsViewModel(IReadOnlyList<BindingRow> rows, IGamepads? gamepads)
+    {
+        Rows = rows;
+        _gamepads = gamepads;
+        if (gamepads is not null) gamepads.Changed += () => _ui?.Post(_ => OnPropertyChanged(nameof(ControllerText)), null);
+    }
+
+    public string ControllerText => _gamepads?.Names is { Count: > 0 } names
+        ? string.Join("\n", names.Select((name, i) => $"Player {i + 1}: {name}"))
+        : "No controller connected. Plug one in; it works without any setup.";
 
     public IReadOnlyList<BindingRow> Rows { get; }
 
@@ -148,7 +161,7 @@ public partial class SettingsSection : ObservableObject
 
 public partial class SettingsViewModel : ObservableObject
 {
-    public SettingsViewModel(AppSettings settings, CloudSyncViewModel cloud, IReadOnlyList<BindingRow> bindings, GameCatalog catalog, UpdatesViewModel updates)
+    public SettingsViewModel(AppSettings settings, CloudSyncViewModel cloud, IReadOnlyList<BindingRow> bindings, GameCatalog catalog, UpdatesViewModel updates, IGamepads? gamepads)
     {
         Sections = new ObservableCollection<SettingsSection>
         {
@@ -156,7 +169,7 @@ public partial class SettingsViewModel : ObservableObject
             new("Appearance", new AppearanceViewModel(settings)),
             new("Video", new VideoSettingsViewModel(settings)),
             new("Audio", new AudioSettingsViewModel(settings)),
-            new("Controls", new ControlsSettingsViewModel(bindings)),
+            new("Controls", new ControlsSettingsViewModel(bindings, gamepads)),
             new("Emulators & updates", updates),
             new("Cloud sync", cloud),
         };

@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Rewind.Core.Emulation;
+using Rewind.Core.Input;
 using Rewind.Core.Models;
 using Rewind.Core.Services;
 using Rewind.Core.Updates;
@@ -15,15 +16,21 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
 
     private readonly AppSettings _settings;
     private readonly UpdatesViewModel _updates;
+    private readonly IGamepads? _gamepads;
+
+    private static readonly HashSet<string> StickSystems = new()
+        { "Nintendo 64", "GameCube", "Wii", "PlayStation", "PlayStation 2", "PSP", "Dreamcast", "Saturn" };
     private bool _closed;
     private readonly Func<int, double, IAudioOutput>? _createAudio;
 
     public PlayerViewModel(GameItem game, INavigator nav, IReadOnlyList<BindingRow> bindings,
-        AppSettings settings, Func<int, double, IAudioOutput>? createAudio, UpdatesViewModel updates)
+        AppSettings settings, Func<int, double, IAudioOutput>? createAudio, UpdatesViewModel updates,
+        IGamepads? gamepads = null)
     {
         _settings = settings;
         _createAudio = createAudio;
         _updates = updates;
+        _gamepads = gamepads;
         Game = game;
         _nav = nav;
         _bindings = bindings;
@@ -95,12 +102,14 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
         Runner = new EmulationRunner(core, Game.RomPath, Game.Id,
             _createAudio is null ? null : rate => _createAudio(rate, latency),
             _settings.Muted ? 0f : (float)(_settings.Volume / 100), latency, Game.System == "Nintendo 64",
-            $"{component.Key} {component.Installed.Id}".Trim());
+            $"{component.Key} {component.Installed.Id}".Trim(),
+            _gamepads, !StickSystems.Contains(Game.System));
         Runner.Failed += message => OnUi(() => ScreenMessage = message);
         Runner.Status += message => OnUi(() => StatusMessage = message);
         StatusMessage = Game.System == "Nintendo 64"
             ? "Arrows: stick · X: A · Z: B · Space: Z trigger · I J K L: C buttons"
             : "Keys are set in Settings > Controls.";
+        if (_gamepads?.Names is { Count: > 0 } names) StatusMessage = "Controller: " + string.Join(", ", names);
     }
 
     // Runner events arrive on the emulation thread.
