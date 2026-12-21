@@ -76,12 +76,13 @@ public sealed class LibretroCore : Component
         {
             var zip = Path.Combine(temp, "core.zip");
             await downloads.FileAsync(version.Url, zip, progress, cancel);
-            if (version.Digest != $"crc32:{Downloads.Crc32(zip):x8}")
-                throw new InvalidDataException("The download is damaged (checksum mismatch).");
-
             using (var archive = ZipFile.OpenRead(zip))
                 (archive.GetEntry(FileName) ?? throw new InvalidDataException("The archive does not contain the core."))
                     .ExtractToFile(Path.Combine(temp, FileName));
+
+            // The index is named after the zip, but its checksum is that of the core inside.
+            if (version.Digest != $"crc32:{Downloads.Crc32(Path.Combine(temp, FileName)):x8}")
+                throw new InvalidDataException("The download is damaged (checksum mismatch).");
 
             // Keep the old build: save states often only open with the build that made them.
             if (File.Exists(UserPath))
