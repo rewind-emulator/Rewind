@@ -43,6 +43,16 @@ public sealed unsafe class SdlGamepads : IGamepads
         _thread.Start();
     }
 
+    private string _style = "";
+
+    public string Style { get { lock (_lock) return _style; } }
+
+    // SDL knows the make of a pad; anything it does not recognise is treated like an Xbox pad.
+    private static string StyleOf(string type)
+        => type.Contains("PS3") || type.Contains("PS4") || type.Contains("PS5") ? "playstation"
+         : type.Contains("NINTENDO") ? "nintendo"
+         : "xbox";
+
     public IReadOnlyList<string> Names { get { lock (_lock) return _names; } }
     public event Action? Changed;
     public PadState Read(int port) { lock (_lock) return _states[port]; }
@@ -71,6 +81,11 @@ public sealed unsafe class SdlGamepads : IGamepads
                 if (changed)
                     _names = pads.Where(p => p.Handle != 0)
                         .Select(p => SDL_GetGamepadName((SDL_Gamepad*)p.Handle) ?? "Controller").ToArray();
+                if (changed)
+                {
+                    var first = pads.FirstOrDefault(p => p.Handle != 0);
+                    _style = first.Handle == 0 ? "" : StyleOf(SDL_GetGamepadType((SDL_Gamepad*)first.Handle).ToString());
+                }
             }
             if (changed) Changed?.Invoke();
             Thread.Sleep(4);

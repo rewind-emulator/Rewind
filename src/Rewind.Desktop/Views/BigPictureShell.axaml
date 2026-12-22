@@ -1,8 +1,15 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Rewind.Core.ViewModels"
+             xmlns:app="using:Rewind.Desktop"
              xmlns:views="using:Rewind.Desktop.Views"
              x:Class="Rewind.Desktop.Views.BigPictureShell">
+  <UserControl.Styles>
+    <!-- A pad has no mouse pointer: whatever has the focus must be easy to see. -->
+    <Style Selector="Button:focus, ToggleSwitch:focus, ComboBox:focus, Slider:focus, TextBox:focus">
+      <Setter Property="Effect"><DropShadowEffect Color="White" Opacity="0.85" BlurRadius="16" OffsetX="0" OffsetY="0" /></Setter>
+    </Style>
+  </UserControl.Styles>
   <Grid>
   <DockPanel>
     <!-- Sections across the top, large and spaced out. LB / RB switch them. -->
@@ -40,6 +47,19 @@
       <ContentControl.DataTemplates>
         <!-- Only the library looks different here; every other page is the normal one. -->
         <DataTemplate DataType="vm:LibraryViewModel"><views:BigPictureLibraryView /></DataTemplate>
+        <!-- Settings and a game's page are the normal ones, only larger: they are read from the sofa. -->
+        <DataTemplate DataType="vm:SettingsViewModel">
+          <LayoutTransformControl>
+            <LayoutTransformControl.LayoutTransform><ScaleTransform ScaleX="1.3" ScaleY="1.3" /></LayoutTransformControl.LayoutTransform>
+            <views:SettingsView />
+          </LayoutTransformControl>
+        </DataTemplate>
+        <DataTemplate DataType="vm:GameDetailViewModel">
+          <LayoutTransformControl>
+            <LayoutTransformControl.LayoutTransform><ScaleTransform ScaleX="1.25" ScaleY="1.25" /></LayoutTransformControl.LayoutTransform>
+            <views:GameDetailView />
+          </LayoutTransformControl>
+        </DataTemplate>
       </ContentControl.DataTemplates>
     </ContentControl>
   </DockPanel>
@@ -55,7 +75,7 @@
             <DataTemplate><TextBlock Text="{Binding}" FontSize="22" Padding="10,12" /></DataTemplate>
           </ListBox.ItemTemplate>
         </ListBox>
-        <TextBlock Classes="muted" Text="A  Choose     B  Close" />
+        <StackPanel Orientation="Horizontal" Spacing="8"><Image Width="28" Height="28" Source="{Binding South, Source={x:Static app:PadStyle.Current}}" /><TextBlock Classes="muted" VerticalAlignment="Center" Text="Choose" /><Image Width="28" Height="28" Margin="14,0,0,0" Source="{Binding East, Source={x:Static app:PadStyle.Current}}" /><TextBlock Classes="muted" VerticalAlignment="Center" Text="Close" /></StackPanel>
       </StackPanel>
     </Border>
   </Grid>

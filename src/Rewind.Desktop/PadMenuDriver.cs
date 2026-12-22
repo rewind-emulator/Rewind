@@ -94,9 +94,9 @@ public sealed class PadMenuDriver : IDisposable
 
     private void Press(Key key)
     {
+        // With nothing focused the key goes to the window, whose handlers (Big Picture's) act on it at once:
+        // a press is never spent only on picking a place to start.
         var target = (_window.FocusManager?.GetFocusedElement() as InputElement) ?? _window;
-        // Nothing focused yet: the first press only picks a place to start.
-        if (_window.FocusManager?.GetFocusedElement() is null) { _window.FocusManager?.ClearFocus(); key = Key.Tab; }
         target.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = key, Source = target });
         target.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyUpEvent, Key = key, Source = target });
     }

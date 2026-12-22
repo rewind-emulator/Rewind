@@ -47,4 +47,25 @@ public partial class BigPictureLibraryView : UserControl
             }, DispatcherPriority.Loaded);
         };
     }
+
+    /// <summary>The shelf shows the game the library has selected; with none, the first.</summary>
+    private void SyncSelection()
+    {
+        if (Shelf.SelectedItem is not null || Shelf.ItemCount == 0) return;
+        var chosen = (DataContext as LibraryViewModel)?.SelectedGame;
+        var index = chosen is null ? -1 : Shelf.Items.OfType<GameItem>().ToList().IndexOf(chosen);
+        Shelf.SelectedIndex = Math.Max(index, 0);
+    }
+
+    /// <summary>
+    /// Moves the selection by whole cards, even when the shelf does not have the focus yet. The press is never
+    /// spent on only focusing: it moves, and the shelf takes the focus on the way.
+    /// </summary>
+    public void Step(int step)
+    {
+        SyncSelection();
+        if (step != 0 && Shelf.ItemCount > 0)
+            Shelf.SelectedIndex = Math.Clamp(Shelf.SelectedIndex + step, 0, Shelf.ItemCount - 1);
+        Shelf.Focus();
+    }
 }

@@ -12,6 +12,10 @@
         <Transitions><TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.14" /></Transitions>
       </Setter>
     </Style>
+    <!-- The selected card is shown by its size; no white frame around it. -->
+    <Style Selector="ListBox.bp ListBoxItem">
+      <Setter Property="FocusAdorner" Value="{x:Null}" />
+    </Style>
     <Style Selector="ListBox.bp ListBoxItem:selected">
       <Setter Property="RenderTransform" Value="scale(1.16)" />
       <Setter Property="ZIndex" Value="2" />
@@ -52,13 +56,28 @@
     <DockPanel IsVisible="{Binding !IsEmpty}">
       <!-- What the pad does, along the bottom -->
       <Border DockPanel.Dock="Bottom" Padding="56,14,56,26">
-        <StackPanel Orientation="Horizontal" Spacing="34" HorizontalAlignment="Center">
-          <TextBlock Classes="muted" FontSize="16" Text="A   Play" />
-          <TextBlock Classes="muted" FontSize="16" Text="Y   Favorite" />
-          <TextBlock Classes="muted" FontSize="16" Text="X   Details" />
-          <TextBlock Classes="muted" FontSize="16" Text="LB / RB   Sections" />
-          <TextBlock Classes="muted" FontSize="16" Text="Start   Menu" />
-        </StackPanel>
+        <Grid>
+          <!-- With a pad plugged in: its own button pictures -->
+          <StackPanel Orientation="Horizontal" Spacing="34" HorizontalAlignment="Center" IsVisible="{Binding HasPad, Source={x:Static app:PadStyle.Current}}">
+            <StackPanel Orientation="Horizontal" Spacing="8"><Image Width="30" Height="30" Source="{Binding South, Source={x:Static app:PadStyle.Current}}" /><TextBlock Classes="muted" FontSize="16" VerticalAlignment="Center" Text="Play" /></StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="8"><Image Width="30" Height="30" Source="{Binding West, Source={x:Static app:PadStyle.Current}}" /><TextBlock Classes="muted" FontSize="16" VerticalAlignment="Center" Text="Favorite" /></StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="8"><Image Width="30" Height="30" Source="{Binding North, Source={x:Static app:PadStyle.Current}}" /><TextBlock Classes="muted" FontSize="16" VerticalAlignment="Center" Text="Details" /></StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <Image Width="30" Height="30" Source="{Binding Lb, Source={x:Static app:PadStyle.Current}}" />
+              <Image Width="30" Height="30" Source="{Binding Rb, Source={x:Static app:PadStyle.Current}}" />
+              <TextBlock Classes="muted" FontSize="16" VerticalAlignment="Center" Margin="2,0,0,0" Text="Sections" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="8"><Image Width="30" Height="30" Source="{Binding Start, Source={x:Static app:PadStyle.Current}}" /><TextBlock Classes="muted" FontSize="16" VerticalAlignment="Center" Text="Menu" /></StackPanel>
+          </StackPanel>
+          <!-- Without one: the keys -->
+          <StackPanel Orientation="Horizontal" Spacing="34" HorizontalAlignment="Center" IsVisible="{Binding NoPad, Source={x:Static app:PadStyle.Current}}">
+            <TextBlock Classes="muted" FontSize="16" Text="Enter   Play" />
+            <TextBlock Classes="muted" FontSize="16" Text="F   Favorite" />
+            <TextBlock Classes="muted" FontSize="16" Text="I   Details" />
+            <TextBlock Classes="muted" FontSize="16" Text="Page Up / Down   Sections" />
+            <TextBlock Classes="muted" FontSize="16" Text="F1   Menu" />
+          </StackPanel>
+        </Grid>
       </Border>
 
       <!-- Title and play time of the selected game -->

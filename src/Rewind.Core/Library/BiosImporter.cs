@@ -41,6 +41,23 @@ public static class BiosImporter
             foreach (var file in files)
             {
                 var name = Path.GetFileName(file);
+
+                // PlayStation 2: the PCSX2 core reads a folder of BIOS dumps and works out for itself which is which.
+                // They are only taken from a folder named PS2, because ".bin" alone could be anything.
+                if (IsPlayStation2Bios(file))
+                {
+                    var bios = Path.Combine(systemFolder, "pcsx2", "bios", name);
+                    if (File.Exists(bios)) continue;
+                    try
+                    {
+                        Directory.CreateDirectory(Path.GetDirectoryName(bios)!);
+                        File.Copy(file, bios);
+                        added.Add(name);
+                    }
+                    catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+                    continue;
+                }
+
                 if (!PlayStation.IsMatch(name) && !Known.Contains(name)) continue;
 
                 // Flycast looks for its files in a folder of their own.
@@ -57,6 +74,13 @@ public static class BiosImporter
         }
         return added;
     }
+
+    private static readonly HashSet<string> PlayStation2Extensions = new(StringComparer.OrdinalIgnoreCase)
+        { ".bin", ".rom", ".rom1", ".rom2", ".erom", ".nvm", ".mec" };
+
+    private static bool IsPlayStation2Bios(string file)
+        => string.Equals(Path.GetFileName(Path.GetDirectoryName(file)), "PS2", StringComparison.OrdinalIgnoreCase)
+           && PlayStation2Extensions.Contains(Path.GetExtension(file));
 
     // The library folders, and folders named "BIOS" next to them (D:\Games\ROM and D:\Games\BIOS).
     private static IEnumerable<string> Places(IEnumerable<string> libraryFolders)

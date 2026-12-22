@@ -31,6 +31,7 @@ public partial class App : Application
             var platform = new DesktopServices(() => desktop.Shutdown());
             var window = new MainWindow();
             var picker = new FolderPicker(window);
+            if (platform.Gamepads is { } padList) PadStyle.Current.Attach(padList);
             var main = new MainViewModel(settings, platform, (rate, latency) => new OpenAlOutput(rate, latency), picker, picker);
             window.Show(main);
             PadMenuDriver? padDriver = platform.Gamepads is { } pads ? new PadMenuDriver(pads, window, main) : null;

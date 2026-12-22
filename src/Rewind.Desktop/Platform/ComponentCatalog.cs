@@ -24,7 +24,7 @@ public static class ComponentCatalog
         Core("dolphin", "Dolphin", "GPL-2.0+", "Also needs Dolphin's Sys folder, which Rewind does not fetch yet.", "GameCube", "Wii"),
         // Sony
         Core("pcsx_rearmed", "PCSX ReARMed", "GPL-2.0", "Works without a BIOS; a real PlayStation BIOS makes it more accurate.", "PlayStation"),
-        Core("pcsx2", "LRPS2", "GPL-3.0", "Needs a PlayStation 2 BIOS.", "PlayStation 2"),
+        Core("pcsx2", "PCSX2", "GPL-3.0", "Needs a PlayStation 2 BIOS. Heavy: wants a fast computer and a graphics card.", "PlayStation 2"),
         Core("ppsspp", "PPSSPP", "GPL-2.0+", "Also needs PPSSPP's assets folder, which Rewind does not fetch yet.", "PSP"),
         // Sega
         Core("gearsystem", "Gearsystem", "GPL-3.0", "", "Master System", "Game Gear", "SG-1000"),

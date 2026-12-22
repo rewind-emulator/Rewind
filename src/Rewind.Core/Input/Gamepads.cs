@@ -20,6 +20,12 @@ public interface IGamepads : IDisposable
     /// <summary>Names of the connected controllers, player one first.</summary>
     IReadOnlyList<string> Names { get; }
 
+    /// <summary>
+    /// What the first controller looks like: "xbox", "playstation" or "nintendo" (empty when none is plugged in).
+    /// Menus use it to show the right button pictures.
+    /// </summary>
+    string Style => "";
+
     /// <summary>A controller was plugged in or removed. Raised on a background thread.</summary>
     event Action? Changed;
 
