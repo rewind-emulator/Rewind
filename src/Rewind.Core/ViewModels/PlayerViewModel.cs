@@ -4,6 +4,7 @@ using Rewind.Core.Emulation;
 using Rewind.Core.Input;
 using Rewind.Core.Models;
 using Rewind.Core.Services;
+using Rewind.Core.Sync;
 using Rewind.Core.Updates;
 
 namespace Rewind.Core.ViewModels;
@@ -17,6 +18,7 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
     private readonly AppSettings _settings;
     private readonly UpdatesViewModel _updates;
     private readonly IGamepads? _gamepads;
+    private readonly SyncService? _sync;
 
     private static readonly HashSet<string> StickSystems = new()
         { "Nintendo 64", "GameCube", "Wii", "PlayStation", "PlayStation 2", "PSP", "Dreamcast", "Saturn" };
@@ -25,12 +27,13 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
 
     public PlayerViewModel(GameItem game, INavigator nav, IReadOnlyList<BindingRow> bindings,
         AppSettings settings, Func<int, double, IAudioOutput>? createAudio, UpdatesViewModel updates,
-        IGamepads? gamepads = null)
+        IGamepads? gamepads = null, SyncService? sync = null)
     {
         _settings = settings;
         _createAudio = createAudio;
         _updates = updates;
         _gamepads = gamepads;
+        _sync = sync;
         Game = game;
         _nav = nav;
         _bindings = bindings;
@@ -40,7 +43,11 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
     public GameItem Game { get; }
     public string Title => Game.Title;
     public string SystemName => Game.System;
+    /// <summary>Appears after the saves are synced; the view starts it.</summary>
     public EmulationRunner? Runner { get; private set; }
+
+    /// <summary>Set while the user has to choose between two saves before playing.</summary>
+    [ObservableProperty] private ConflictItem? _conflict;
 
     [ObservableProperty, NotifyPropertyChangedFor(nameof(PauseText))]
     private bool _isPaused;
@@ -96,20 +103,73 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
             StartExternal(emulator);
             return;
         }
-        var core = ((CoreComponent)component).LibraryPath!;
+        var core = (CoreComponent)component;
+        if (_sync is { IsOn: true }) _ = SyncThenRunAsync(core);
+        else Run(core);
+    }
+
+    private CoreComponent? _core;
+
+    private async Task SyncThenRunAsync(CoreComponent core)
+    {
+        _core = core;
+        ScreenMessage = "Syncing saves…";
+        Continue(await _sync!.BeforePlayAsync(Game));
+    }
+
+    private void Continue(SyncReport report)
+    {
+        if (_closed || _core is null) return;
+        if (report.Result is { Outcome: SyncOutcome.Conflict } result)
+        {
+            Conflict = ConflictItem.From(Game, result);
+            ScreenMessage = "This device and the cloud both have new saves for this game.";
+            return;
+        }
+        Conflict = null;
+        Run(_core);
+        if (report.Error is not null) StatusMessage = $"Sync failed, playing with this device's saves. {report.Error}";
+    }
+
+    [RelayCommand] private async Task KeepDeviceAsync() => await ResolveAsync(true);
+    [RelayCommand] private async Task KeepCloudAsync() => await ResolveAsync(false);
+
+    private async Task ResolveAsync(bool keepThisDevice)
+    {
+        if (Conflict is null) return;
+        Conflict = null;
+        ScreenMessage = "Syncing saves…";
+        Continue(await _sync!.ResolveAsync(Game, keepThisDevice));
+    }
+
+    // Nothing is overwritten: the choice comes up again after the game.
+    [RelayCommand]
+    private void PlayWithoutSync()
+    {
+        if (Conflict is null || _core is null) return;
+        Conflict = null;
+        Run(_core);
+    }
+
+    private void Run(CoreComponent component)
+    {
+        ScreenMessage = "";
+        var core = component.LibraryPath!;
         var latency = _settings.LatencyMs;
 
-        Runner = new EmulationRunner(core, Game.RomPath, Game.Id,
+        Runner = new EmulationRunner(core, Game.RomPath!, Game.Id,
             _createAudio is null ? null : rate => _createAudio(rate, latency),
             _settings.Muted ? 0f : (float)(_settings.Volume / 100), latency, Game.System == "Nintendo 64",
-            $"{component.Key} {component.Installed.Id}".Trim(),
-            _gamepads, !StickSystems.Contains(Game.System));
+            $"{component.Key} {component.Installed!.Id}".Trim(),
+            _gamepads, !StickSystems.Contains(Game.System)) { IsPaused = IsPaused };
         Runner.Failed += message => OnUi(() => ScreenMessage = message);
         Runner.Status += message => OnUi(() => StatusMessage = message);
         StatusMessage = Game.System == "Nintendo 64"
             ? "Arrows: stick · X: A · Z: B · Space: Z trigger · I J K L: C buttons"
             : "Keys are set in Settings > Controls.";
         if (_gamepads?.Names is { Count: > 0 } names) StatusMessage = "Controller: " + string.Join(", ", names);
+        OnPropertyChanged(nameof(CanControl));
+        OnPropertyChanged(nameof(Runner));
     }
 
     // Runner events arrive on the emulation thread.
@@ -146,7 +206,10 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
+        if (_closed) return;
         _closed = true;
         Runner?.Dispose();
+        if (_sync is { IsOn: true } && _core is not null)
+            _ = _sync.AfterPlayAsync(Game, Runner?.Stopped ?? Task.CompletedTask);
     }
 }

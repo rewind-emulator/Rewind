@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using Rewind.Core.Emulation;
 using Rewind.Core.Models;
 using Rewind.Core.Services;
+using Rewind.Core.Sync;
 using Rewind.Core.Updates;
 
 namespace Rewind.Core.ViewModels;
@@ -25,6 +26,7 @@ public partial class MainViewModel : ObservableObject, INavigator
 
     private readonly Func<int, double, IAudioOutput>? _createAudio;
     private readonly IPlatformServices _platform;
+    private readonly SyncService _sync;
 
     public MainViewModel(AppSettings settings, IPlatformServices platform, Func<int, double, IAudioOutput>? createAudio = null, IFolderPicker? folderPicker = null)
     {
@@ -32,9 +34,10 @@ public partial class MainViewModel : ObservableObject, INavigator
         _platform = platform;
         Updates = new UpdatesViewModel(settings, new Downloads(), platform);
         Settings = settings;
-        CloudSync = new CloudSyncViewModel(settings);
-
         _catalog = new GameCatalog(folderPicker);
+        var account = platform.Cloud;
+        _sync = new SyncService(() => account is { IsSignedIn: true } ? account.Store : null);
+        CloudSync = new CloudSyncViewModel(_sync, _catalog, account);
         var catalog = _catalog;
         var playable = platform.Components.SelectMany(c => c.Systems).ToHashSet();
         Func<GameItem, bool> shown = platform.ShowsUnplayableGames ? _ => true : g => playable.Contains(g.System);
@@ -59,7 +62,10 @@ public partial class MainViewModel : ObservableObject, INavigator
     public CloudSyncViewModel CloudSync { get; }
     public ObservableCollection<NavItem> NavItems { get; }
 
-    [ObservableProperty] private object? _currentPage;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsPlaying))] private object? _currentPage;
+
+    /// <summary>While a game runs, it gets the whole window: the menus step aside.</summary>
+    public bool IsPlaying => CurrentPage is PlayerViewModel;
 
     // Leaving the player page stops the emulation thread.
     partial void OnCurrentPageChanged(object? oldValue, object? newValue) => (oldValue as IDisposable)?.Dispose();
@@ -77,8 +83,15 @@ public partial class MainViewModel : ObservableObject, INavigator
     public void Play(GameItem game)
     {
         _catalog.MarkPlayed(game);
-        CurrentPage = new PlayerViewModel(game, this, _bindings, Settings, _createAudio, Updates, _platform.Gamepads);
+        CurrentPage = new PlayerViewModel(game, this, _bindings, Settings, _createAudio, Updates, _platform.Gamepads, _sync);
     }
 
     public void ExitGame() => Navigate(_activeNav);
+
+    /// <summary>Called when the app closes: ends a running game and lets its saves reach the sync folder.</summary>
+    public void Shutdown()
+    {
+        (CurrentPage as IDisposable)?.Dispose();
+        _sync.Pending.Wait(TimeSpan.FromSeconds(10));
+    }
 }

@@ -1,95 +1,142 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Rewind.Core.Models;
 using Rewind.Core.Services;
+using Rewind.Core.Sync;
 
 namespace Rewind.Core.ViewModels;
 
-public partial class ProviderItem : ObservableObject
+public sealed record ConflictItem(GameItem Game, string LocalInfo, string CloudInfo)
 {
-    public ProviderItem(string name, string icon) { Name = name; Icon = icon; }
-    public string Name { get; }
-    public string Icon { get; }
+    public string GameTitle => Game.Title;
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(ButtonText), nameof(StatusText))]
-    private bool _isConnected;
+    public static ConflictItem From(GameItem game, SyncResult result) => new(game,
+        When(result.LocalModified),
+        result.Cloud is { } cloud ? $"{cloud.Device}, {When(cloud.Modified)}" : "Unknown");
 
-    public string ButtonText => IsConnected ? "Disconnect" : "Connect";
-    public string StatusText => IsConnected ? "Connected" : "Not connected";
+    private static string When(DateTimeOffset? time)
+        => time is { } t && t != default ? t.ToLocalTime().ToString("d MMM yyyy, HH:mm") : "Unknown";
 }
-
-public sealed record ConflictItem(string GameTitle, string LocalInfo, string CloudInfo);
 
 public partial class CloudSyncViewModel : ObservableObject
 {
-    public CloudSyncViewModel(AppSettings settings)
+    private readonly SyncService _sync;
+    private readonly GameCatalog _catalog;
+    private readonly ICloudAccount? _account;
+    private readonly SynchronizationContext? _ui = SynchronizationContext.Current;
+
+    public CloudSyncViewModel(SyncService sync, GameCatalog catalog, ICloudAccount? account)
     {
-        Settings = settings;
-        Providers = new ObservableCollection<ProviderItem>
-        {
-            new("Google Drive", "G"), new("OneDrive", "O"), new("Dropbox", "D"), new("Folder / WebDAV", "F"),
-        };
-        Conflicts = new ObservableCollection<ConflictItem>();
+        _sync = sync;
+        _catalog = catalog;
+        _account = account;
         Conflicts.CollectionChanged += (_, _) =>
         {
             OnPropertyChanged(nameof(HasConflicts));
             OnPropertyChanged(nameof(ConflictText));
         };
-
-        var current = Providers.FirstOrDefault(p => p.Name == settings.ProviderName);
-        if (current is not null) current.IsConnected = true;
-        UpdateStatus();
+        sync.Finished += report =>
+        {
+            if (_ui is null) Apply(report);
+            else _ui.Post(_ => Apply(report), null);
+        };
+        StatusText = IsOn ? "Cloud sync is on" : "Cloud sync is off";
     }
 
-    public AppSettings Settings { get; }
-    public ObservableCollection<ProviderItem> Providers { get; }
-    public ObservableCollection<ConflictItem> Conflicts { get; }
+    public string ProviderName => _account?.Name ?? "Cloud";
+    public bool CanSignIn => _account is { IsAvailable: true, IsSignedIn: false } && !IsSigningIn;
+    public bool IsNotSetUp => _account is not { IsAvailable: true };
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanSignIn))] private bool _isSigningIn;
+    public ObservableCollection<ConflictItem> Conflicts { get; } = new();
 
     [ObservableProperty] private string _statusText = "";
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CanSync))] private bool _isSyncing;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanSync))] private bool _isConnected;
 
-    public bool CanSync => IsConnected && !IsSyncing;
+    public bool IsOn => _sync.IsOn;
+    public bool CanSync => IsOn && !IsSyncing;
     public bool HasConflicts => Conflicts.Count > 0;
     public string ConflictText => Conflicts.Count == 1 ? "1 conflict to review" : $"{Conflicts.Count} conflicts to review";
 
-    private void UpdateStatus()
+    private void Apply(SyncReport report)
     {
-        var p = Providers.FirstOrDefault(x => x.IsConnected);
-        IsConnected = p is not null;
-        StatusText = p is null ? "Cloud sync is off" : $"Synced · {p.Name}";
+        var (game, result, error) = report;
+        if (error is not null)
+        {
+            StatusText = $"Sync failed: {error}";
+            return;
+        }
+
+        var old = Conflicts.FirstOrDefault(c => c.Game.Id == game.Id);
+        if (old is not null) Conflicts.Remove(old);
+        if (result!.Outcome == SyncOutcome.Conflict) Conflicts.Add(ConflictItem.From(game, result));
+
+        var state = result.Outcome switch
+        {
+            SyncOutcome.Conflict => SyncState.Conflict,
+            SyncOutcome.Nothing => SyncState.None,
+            _ => SyncState.Synced,
+        };
+        // A rescan makes new objects for the same games.
+        foreach (var item in _catalog.Games.Append(game).Where(g => g.Id == game.Id)) item.Sync = state;
+        StatusText = $"Last synced {DateTime.Now:HH:mm}";
     }
 
     [RelayCommand]
-    private void ToggleProvider(ProviderItem? provider)
+    private async Task SignInAsync()
     {
-        if (provider is null) return;
-        var connect = !provider.IsConnected;
-        foreach (var p in Providers) p.IsConnected = false;
-        provider.IsConnected = connect;
-        Settings.ProviderName = connect ? provider.Name : "";
-        UpdateStatus();
+        if (_account is null || !CanSignIn) return;
+        IsSigningIn = true;
+        StatusText = "Finish signing in in your browser…";
+        try
+        {
+            await _account.SignInAsync();
+            AccountChanged("Signed in");
+            await SyncNowAsync();
+        }
+        catch (Exception e) { StatusText = $"Sign-in failed: {e.Message}"; }
+        finally { IsSigningIn = false; }
     }
 
-    [RelayCommand(CanExecute = nameof(CanSync))]
+    [RelayCommand]
+    private void SignOut()
+    {
+        _account?.SignOut();
+        _sync.Forget();
+        AccountChanged("Cloud sync is off");
+    }
+
+    private void AccountChanged(string status)
+    {
+        Conflicts.Clear();
+        foreach (var game in _catalog.Games) game.Sync = SyncState.None;
+        StatusText = status;
+        OnPropertyChanged(nameof(IsOn));
+        OnPropertyChanged(nameof(CanSync));
+        OnPropertyChanged(nameof(CanSignIn));
+    }
+
+    [RelayCommand]
     private async Task SyncNowAsync()
     {
+        if (!CanSync) return;
         IsSyncing = true;
         StatusText = "Syncing…";
-        await Task.Delay(1400);
+        var reports = await _sync.SyncAllAsync(_catalog.Games);
         IsSyncing = false;
-        UpdateStatus();
+
+        var failed = reports.FirstOrDefault(r => r.Error is not null);
+        var sent = reports.Count(r => r.Result?.Outcome == SyncOutcome.Uploaded);
+        var received = reports.Count(r => r.Result?.Outcome == SyncOutcome.Downloaded);
+        StatusText = failed is not null ? $"Sync failed for {failed.Game.Title}: {failed.Error}"
+            : $"Synced {DateTime.Now:HH:mm} · {sent} sent, {received} received";
     }
 
-    [RelayCommand] private void KeepThis(ConflictItem? c) => Remove(c);
-    [RelayCommand] private void KeepCloud(ConflictItem? c) => Remove(c);
-    [RelayCommand] private void KeepBoth(ConflictItem? c) => Remove(c);
+    [RelayCommand] private Task KeepThisAsync(ConflictItem? c) => ResolveAsync(c, true);
+    [RelayCommand] private Task KeepCloudAsync(ConflictItem? c) => ResolveAsync(c, false);
 
-    private void Remove(ConflictItem? c)
+    private async Task ResolveAsync(ConflictItem? conflict, bool keepThisDevice)
     {
-        if (c is not null) Conflicts.Remove(c);
+        if (conflict is not null) await _sync.ResolveAsync(conflict.Game, keepThisDevice);
     }
-
-    partial void OnIsSyncingChanged(bool value) => SyncNowCommand.NotifyCanExecuteChanged();
-    partial void OnIsConnectedChanged(bool value) => SyncNowCommand.NotifyCanExecuteChanged();
 }

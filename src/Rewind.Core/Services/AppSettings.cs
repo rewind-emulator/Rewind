@@ -27,12 +27,6 @@ public partial class AppSettings : ObservableObject
     // Updates
     [ObservableProperty] private bool _checkUpdates = true;
 
-    // Cloud sync
-    [ObservableProperty] private string _providerName = "";
-    [ObservableProperty] private bool _syncBattery = true;
-    [ObservableProperty] private bool _syncStates = true;
-    [ObservableProperty] private bool _syncSettings;
-
     public static string FilePath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Rewind", "settings.json");
 
@@ -59,7 +53,6 @@ public partial class AppSettings : ObservableObject
         Scaling = o.Scaling; Filter = o.Filter; VSync = o.VSync; ShowFps = o.ShowFps;
         CheckUpdates = o.CheckUpdates;
         Volume = o.Volume; Muted = o.Muted; LatencyMs = o.LatencyMs;
-        ProviderName = o.ProviderName; SyncBattery = o.SyncBattery; SyncStates = o.SyncStates; SyncSettings = o.SyncSettings;
     }
 
     public void Save()

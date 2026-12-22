@@ -27,6 +27,7 @@ public sealed class EmulationRunner : IDisposable
     private readonly ConcurrentQueue<Action<EmulatorSession>> _commands = new();
     private byte[]? _lastBattery;
     private Thread? _thread;
+    private readonly TaskCompletionSource _stopped = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private volatile bool _paused;
 
     private readonly Func<int, IAudioOutput>? _createAudio;
@@ -51,6 +52,9 @@ public sealed class EmulationRunner : IDisposable
     public event Action<PixelFrame>? FrameReady;
     public event Action<string>? Failed;
     public event Action<string>? Status;
+
+    /// <summary>Completes once the last save has been written.</summary>
+    public Task Stopped => _stopped.Task;
 
     public bool IsPaused { get => _paused; set => _paused = value; }
 
@@ -151,6 +155,7 @@ public sealed class EmulationRunner : IDisposable
         {
             audio?.Dispose();
             if (highResolution) TimeEndPeriod(1);
+            _stopped.TrySetResult();
         }
     }
 
@@ -277,7 +282,8 @@ public sealed class EmulationRunner : IDisposable
     {
         if (_cancel.IsCancellationRequested) return;
         _cancel.Cancel();
-        _thread?.Join(1000);
+        if (_thread is null) _stopped.TrySetResult();
+        else _thread.Join(1000);
     }
 
     [DllImport("winmm.dll", EntryPoint = "timeBeginPeriod")] private static extern uint TimeBeginPeriod(uint ms);

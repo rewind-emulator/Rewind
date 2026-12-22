@@ -31,3 +31,7 @@ Thumbs.db
 # Release outputs (tools/publish.ps1)
 publish/
 dist/
+
+# Google OAuth client (each developer supplies their own)
+google-client.json
+client_secret*.json

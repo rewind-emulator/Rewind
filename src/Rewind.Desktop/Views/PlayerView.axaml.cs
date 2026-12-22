@@ -1,7 +1,9 @@
+using System.ComponentModel;
 using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
@@ -18,7 +20,41 @@ public partial class PlayerView : UserControl
     private WriteableBitmap? _bitmap;
     private int _framePending;
 
-    public PlayerView() => InitializeComponent();
+    private bool _mouseAtBottom;
+
+    public PlayerView()
+    {
+        InitializeComponent();
+        _idle.Tick += (_, _) =>
+        {
+            // Still for a few seconds: the bar and the mouse pointer get out of the picture's way.
+            _idle.Stop();
+            _mouseAtBottom = false;
+            if (_vm is { CanControl: true, IsPaused: false }) Root.Cursor = new Cursor(StandardCursorType.None);
+            UpdateBar();
+        };
+        // Also hear moves over the bar's own buttons, which may mark the event as handled.
+        Root.AddHandler(PointerMovedEvent, (_, e) =>
+        {
+            _mouseAtBottom = true; // any movement brings the bar up
+            Root.Cursor = Cursor.Default;
+            _idle.Stop();
+            _idle.Start();
+            UpdateBar();
+        }, RoutingStrategies.Tunnel | RoutingStrategies.Bubble, handledEventsToo: true);
+        Root.PointerExited += (_, _) =>
+        {
+            _idle.Stop();
+            _mouseAtBottom = false;
+            Root.Cursor = Cursor.Default;
+            UpdateBar();
+        };
+    }
+
+    private readonly DispatcherTimer _idle = new() { Interval = TimeSpan.FromSeconds(5) };
+
+    // Out of the way while playing; always there when no game is running, so the user can get back.
+    private void UpdateBar() => Bar.IsVisible = _mouseAtBottom || _vm?.Runner is null || _vm.Conflict is not null || _vm.IsPaused;
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
@@ -30,20 +66,34 @@ public partial class PlayerView : UserControl
         _window?.AddHandler(KeyUpEvent, OnGameKeyUp, RoutingStrategies.Tunnel);
 
         _vm = DataContext as PlayerViewModel;
-        if (_vm?.Runner is { } runner)
-        {
-            runner.FrameReady += OnFrame;
-            runner.Start();
-        }
+        if (_vm is not null) _vm.PropertyChanged += OnViewModelChanged;
+        StartRunner();
+        UpdateBar();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         _window?.RemoveHandler(KeyDownEvent, OnGameKeyDown);
         _window?.RemoveHandler(KeyUpEvent, OnGameKeyUp);
+        _idle.Stop();
+        if (_vm is not null) _vm.PropertyChanged -= OnViewModelChanged;
         if (_vm?.Runner is { } runner) runner.FrameReady -= OnFrame;
         _vm?.Dispose(); // also covers a shell swap while playing
         base.OnDetachedFromVisualTree(e);
+    }
+
+    private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(PlayerViewModel.Runner)) StartRunner();
+        if (e.PropertyName is nameof(PlayerViewModel.Runner) or nameof(PlayerViewModel.Conflict) or nameof(PlayerViewModel.IsPaused)) UpdateBar();
+    }
+
+    // The runner may exist already, or arrive once the saves are synced.
+    private void StartRunner()
+    {
+        if (_vm?.Runner is not { } runner) return;
+        runner.FrameReady += OnFrame;
+        runner.Start();
     }
 
     private void OnGameKeyDown(object? sender, KeyEventArgs e) => Forward(e, true);
@@ -51,6 +101,13 @@ public partial class PlayerView : UserControl
 
     private void Forward(KeyEventArgs e, bool pressed)
     {
+        // Esc pauses and resumes, and brings the bar up while paused.
+        if (e.Key == Key.Escape)
+        {
+            if (pressed && _vm?.CanControl == true) _vm.TogglePauseCommand.Execute(null);
+            e.Handled = true;
+            return;
+        }
         var name = e.Key switch
         {
             Key.Enter => "Enter",

@@ -3,57 +3,26 @@
              x:Class="Rewind.Desktop.Views.CloudSyncView">
   <StackPanel Spacing="4">
     <TextBlock Text="Cloud sync" Classes="h2" />
-    <TextBlock Text="Keep saves in step across all your devices, using your own cloud storage." Classes="muted" />
+    <TextBlock Text="Keep saves in step across your devices, using your own cloud storage." Classes="muted" TextWrapping="Wrap" />
 
-    <TextBlock Text="STORAGE" Classes="label" />
-    <ItemsControl ItemsSource="{Binding Providers}">
-      <ItemsControl.ItemsPanel>
-        <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
-      </ItemsControl.ItemsPanel>
-      <ItemsControl.ItemTemplate>
-        <DataTemplate>
-          <Border Classes="option" Classes.selected="{Binding IsConnected}" Width="172" Margin="0,0,12,12" Background="{DynamicResource SurfaceBrush}">
-            <StackPanel Spacing="8">
-              <Border Width="34" Height="34" CornerRadius="{DynamicResource ControlRadius}" Background="{DynamicResource CardBrush}" HorizontalAlignment="Left">
-                <TextBlock Text="{Binding Icon}" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
-              </Border>
-              <StackPanel>
-                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
-                <TextBlock Text="{Binding StatusText}" Classes="muted small" />
-              </StackPanel>
-              <Button Classes="ghost" Content="{Binding ButtonText}" HorizontalAlignment="Stretch"
-                      Command="{Binding $parent[ItemsControl].DataContext.ToggleProviderCommand}"
-                      CommandParameter="{Binding}" />
-            </StackPanel>
-          </Border>
-        </DataTemplate>
-      </ItemsControl.ItemTemplate>
-    </ItemsControl>
-
-    <TextBlock Text="WHAT TO SYNC" Classes="label" />
-    <Border Classes="card" Padding="20,8">
-      <StackPanel>
-        <Grid ColumnDefinitions="*,Auto" Margin="0,10">
-          <StackPanel><TextBlock Text="Battery saves" /><TextBlock Text="In-game saves; works across devices and cores" Classes="muted small" /></StackPanel>
-          <ToggleSwitch Grid.Column="1" OnContent="" OffContent="" IsChecked="{Binding Settings.SyncBattery}" />
-        </Grid>
-        <Border Height="1" Background="{DynamicResource LineBrush}" />
-        <Grid ColumnDefinitions="*,Auto" Margin="0,10">
-          <StackPanel><TextBlock Text="Save states" /><TextBlock Text="Only offered on devices with the same core version" Classes="muted small" /></StackPanel>
-          <ToggleSwitch Grid.Column="1" OnContent="" OffContent="" IsChecked="{Binding Settings.SyncStates}" />
-        </Grid>
-        <Border Height="1" Background="{DynamicResource LineBrush}" />
-        <Grid ColumnDefinitions="*,Auto" Margin="0,10">
-          <StackPanel><TextBlock Text="Settings and controls" /><TextBlock Text="Themes, key bindings and video options" Classes="muted small" /></StackPanel>
-          <ToggleSwitch Grid.Column="1" OnContent="" OffContent="" IsChecked="{Binding Settings.SyncSettings}" />
-        </Grid>
+    <TextBlock Text="ACCOUNT" Classes="label" />
+    <Border Classes="card" Padding="20,14">
+      <StackPanel Spacing="10">
+        <TextBlock Text="{Binding ProviderName}" FontWeight="SemiBold" />
+        <TextBlock TextWrapping="Wrap" Classes="muted small"
+                   Text="Sign in once on each device. Rewind keeps your saves and save states in its own hidden folder and cannot see your other files." />
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button Classes="accent" Content="Sign in with Google" Command="{Binding SignInCommand}" IsVisible="{Binding CanSignIn}" />
+          <Button Classes="ghost" Content="Sync now" Command="{Binding SyncNowCommand}" IsVisible="{Binding IsOn}" IsEnabled="{Binding CanSync}" />
+          <Button Classes="ghost" Content="Sign out" Command="{Binding SignOutCommand}" IsVisible="{Binding IsOn}" />
+        </StackPanel>
+        <TextBlock Text="Google sign-in is not set up in this build yet." Classes="muted small" IsVisible="{Binding IsNotSetUp}" />
+        <TextBlock Text="{Binding StatusText}" Classes="muted" TextWrapping="Wrap" />
       </StackPanel>
     </Border>
 
-    <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,16,0,0">
-      <Button Classes="accent" Content="Sync now" Command="{Binding SyncNowCommand}" />
-      <TextBlock Text="{Binding StatusText}" Classes="muted" VerticalAlignment="Center" />
-    </StackPanel>
+    <TextBlock Classes="muted small" TextWrapping="Wrap" Margin="0,8,0,0"
+               Text="Saves are fetched before a game starts and sent after you leave it. Xbox and Xbox 360 saves are not synced yet." />
 
     <TextBlock Text="CONFLICTS" Classes="label" IsVisible="{Binding HasConflicts}" />
     <ItemsControl ItemsSource="{Binding Conflicts}">
@@ -62,18 +31,16 @@
           <Border Classes="card" Margin="0,0,0,10">
             <StackPanel Spacing="8">
               <TextBlock Text="{Binding GameTitle}" FontWeight="SemiBold" />
-              <TextBlock Text="Both versions changed since the last sync. Nothing is overwritten until you choose." Classes="muted small" TextWrapping="Wrap" />
+              <TextBlock Text="Both sides changed since the last sync. The one you do not keep is backed up." Classes="muted small" TextWrapping="Wrap" />
               <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
-                <StackPanel><TextBlock Text="This device" Classes="muted small" /><TextBlock Text="{Binding LocalInfo}" /></StackPanel>
-                <StackPanel Grid.Column="1"><TextBlock Text="Cloud" Classes="muted small" /><TextBlock Text="{Binding CloudInfo}" /></StackPanel>
+                <StackPanel><TextBlock Text="This device" Classes="muted small" /><TextBlock Text="{Binding LocalInfo}" TextWrapping="Wrap" /></StackPanel>
+                <StackPanel Grid.Column="1"><TextBlock Text="Cloud" Classes="muted small" /><TextBlock Text="{Binding CloudInfo}" TextWrapping="Wrap" /></StackPanel>
               </Grid>
               <StackPanel Orientation="Horizontal" Spacing="8">
                 <Button Classes="ghost" Content="Keep this device"
                         Command="{Binding $parent[ItemsControl].DataContext.KeepThisCommand}" CommandParameter="{Binding}" />
                 <Button Classes="ghost" Content="Keep cloud"
                         Command="{Binding $parent[ItemsControl].DataContext.KeepCloudCommand}" CommandParameter="{Binding}" />
-                <Button Classes="ghost" Content="Keep both"
-                        Command="{Binding $parent[ItemsControl].DataContext.KeepBothCommand}" CommandParameter="{Binding}" />
               </StackPanel>
             </StackPanel>
           </Border>

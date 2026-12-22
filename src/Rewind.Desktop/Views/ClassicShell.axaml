@@ -2,7 +2,17 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="Rewind.Desktop.Views.ClassicShell">
   <Grid ColumnDefinitions="230,*">
-    <Border Background="{DynamicResource SidebarBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,1,0">
+    <Grid.Styles>
+      <Style Selector="ContentControl.page">
+        <Setter Property="Grid.Column" Value="1" />
+      </Style>
+      <Style Selector="ContentControl.page.playing">
+        <Setter Property="Grid.Column" Value="0" />
+        <Setter Property="Grid.ColumnSpan" Value="2" />
+      </Style>
+    </Grid.Styles>
+    <Border Background="{DynamicResource SidebarBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,1,0"
+            IsVisible="{Binding !IsPlaying}">
       <DockPanel Margin="14">
         <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="10" Margin="8,8,0,24">
           <Border Width="32" Height="32" CornerRadius="{DynamicResource ControlRadius}" Background="{DynamicResource AccentBrush}">
@@ -37,6 +47,6 @@
       </DockPanel>
     </Border>
 
-    <ContentControl Grid.Column="1" Content="{Binding CurrentPage}" />
+    <ContentControl Classes="page" Classes.playing="{Binding IsPlaying}" Content="{Binding CurrentPage}" />
   </Grid>
 </UserControl>

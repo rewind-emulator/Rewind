@@ -29,10 +29,14 @@ public partial class App : Application
             };
 
             var platform = new DesktopServices(() => desktop.Shutdown());
-            desktop.Exit += (_, _) => platform.Gamepads?.Dispose();
-
             var window = new MainWindow();
-            window.Show(new MainViewModel(settings, platform, (rate, latency) => new OpenAlOutput(rate, latency), new FolderPicker(window)));
+            var main = new MainViewModel(settings, platform, (rate, latency) => new OpenAlOutput(rate, latency), new FolderPicker(window));
+            window.Show(main);
+            desktop.Exit += (_, _) =>
+            {
+                main.Shutdown();
+                platform.Gamepads?.Dispose();
+            };
             desktop.MainWindow = window;
         }
         base.OnFrameworkInitializationCompleted();
