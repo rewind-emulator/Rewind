@@ -69,6 +69,7 @@ public partial class PlayerView : UserControl
         if (_vm is not null) _vm.PropertyChanged += OnViewModelChanged;
         StartRunner();
         UpdateBar();
+        if (_vm?.ShowPauseMenu == true) Dispatcher.UIThread.Post(() => ResumeButton.Focus(NavigationMethod.Directional), DispatcherPriority.Loaded);
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
@@ -78,7 +79,8 @@ public partial class PlayerView : UserControl
         _idle.Stop();
         if (_vm is not null) _vm.PropertyChanged -= OnViewModelChanged;
         if (_vm?.Runner is { } runner) runner.FrameReady -= OnFrame;
-        _vm?.Dispose(); // also covers a shell swap while playing
+        // The game is not ended here: switching Big Picture or the layout only replaces the view, and
+        // MainViewModel ends the game when the page itself changes.
         base.OnDetachedFromVisualTree(e);
     }
 
@@ -97,6 +99,8 @@ public partial class PlayerView : UserControl
         if (_vm?.Runner is not { } runner) return;
         runner.FrameReady += OnFrame;
         runner.Start();
+        // A paused game sends no frames, so a new view shows the last one.
+        if (_vm.LastFrame is { } last) Show(last);
     }
 
     private void OnGameKeyDown(object? sender, KeyEventArgs e) => Forward(e, true);
@@ -125,6 +129,7 @@ public partial class PlayerView : UserControl
     // Called on the emulation thread. If the UI is still busy with the last frame, drop this one.
     private void OnFrame(PixelFrame frame)
     {
+        if (_vm is { } vm) vm.LastFrame = frame;
         if (Interlocked.Exchange(ref _framePending, 1) == 1) return;
         Dispatcher.UIThread.Post(() =>
         {

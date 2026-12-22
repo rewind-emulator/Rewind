@@ -83,6 +83,7 @@ public sealed class EmulationRunner : IDisposable
 
     public void Start()
     {
+        if (_thread is not null) return; // already running: a new view over the same game
         _thread = new Thread(Run) { IsBackground = true, Name = "Emulation" };
         _thread.Start();
     }

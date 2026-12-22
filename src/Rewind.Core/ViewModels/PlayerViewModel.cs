@@ -45,6 +45,8 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
     public string SystemName => Game.System;
     /// <summary>Appears after the saves are synced; the view starts it.</summary>
     public EmulationRunner? Runner { get; private set; }
+    /// <summary>The newest picture of the game, kept for a view that replaces the current one.</summary>
+    public PixelFrame? LastFrame { get; set; }
 
     /// <summary>Set while the user has to choose between two saves before playing.</summary>
     [ObservableProperty] private ConflictItem? _conflict;
