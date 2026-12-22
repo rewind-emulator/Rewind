@@ -1,0 +1,45 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Rewind.Core.ViewModels"
+             xmlns:views="using:Rewind.Desktop.Views"
+             x:Class="Rewind.Desktop.Views.BigPictureShell">
+  <DockPanel>
+    <!-- Sections across the top, large and spaced out. LB / RB switch them. -->
+    <Border DockPanel.Dock="Top" Padding="56,26,56,8" IsVisible="{Binding !IsPlaying}" Background="Transparent">
+      <Grid ColumnDefinitions="Auto,*,Auto">
+        <StackPanel Orientation="Horizontal" Spacing="12">
+          <Border Width="38" Height="38" CornerRadius="{DynamicResource ControlRadius}" Background="{DynamicResource AccentBrush}">
+            <TextBlock Text="R" FontWeight="Bold" FontSize="22" Foreground="{DynamicResource OnAccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+          <TextBlock Text="Rewind" FontSize="24" FontWeight="SemiBold" VerticalAlignment="Center" />
+        </StackPanel>
+
+        <ItemsControl Grid.Column="1" ItemsSource="{Binding NavItems}" HorizontalAlignment="Center">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="10" /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Button Classes="nav" Classes.active="{Binding IsActive}" Focusable="False" Padding="22,12"
+                      Command="{Binding $parent[ItemsControl].DataContext.NavigateCommand}" CommandParameter="{Binding}">
+                <TextBlock Text="{Binding Title}" FontSize="20" />
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <Ellipse Width="10" Height="10" Fill="{DynamicResource SuccessBrush}" VerticalAlignment="Center" />
+          <TextBlock Text="{Binding CloudSync.StatusText}" Classes="muted" VerticalAlignment="Center" />
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <ContentControl Content="{Binding CurrentPage}">
+      <ContentControl.DataTemplates>
+        <!-- Only the library looks different here; every other page is the normal one. -->
+        <DataTemplate DataType="vm:LibraryViewModel"><views:BigPictureLibraryView /></DataTemplate>
+      </ContentControl.DataTemplates>
+    </ContentControl>
+  </DockPanel>
+</UserControl>

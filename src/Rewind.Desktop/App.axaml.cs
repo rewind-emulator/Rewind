@@ -33,8 +33,10 @@ public partial class App : Application
             var picker = new FolderPicker(window);
             var main = new MainViewModel(settings, platform, (rate, latency) => new OpenAlOutput(rate, latency), picker, picker);
             window.Show(main);
+            PadMenuDriver? padDriver = platform.Gamepads is { } pads ? new PadMenuDriver(pads, window, main) : null;
             desktop.Exit += (_, _) =>
             {
+                padDriver?.Dispose();
                 main.Shutdown();
                 platform.Gamepads?.Dispose();
             };

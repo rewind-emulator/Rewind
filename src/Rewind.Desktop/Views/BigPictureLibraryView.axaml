@@ -1,0 +1,99 @@
+﻿<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:app="using:Rewind.Desktop"
+             x:Class="Rewind.Desktop.Views.BigPictureLibraryView">
+  <UserControl.Styles>
+    <Style Selector="ListBox.bp ListBoxItem">
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Margin" Value="14,40" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="RenderTransform" Value="scale(1)" />
+      <Setter Property="Transitions">
+        <Transitions><TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.14" /></Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="ListBox.bp ListBoxItem:selected">
+      <Setter Property="RenderTransform" Value="scale(1.16)" />
+      <Setter Property="ZIndex" Value="2" />
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="ListBox.bp ListBoxItem:selected /template/ ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="ListBox.bp ListBoxItem:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+  </UserControl.Styles>
+
+  <Grid>
+    <!-- The selected game's picture, blurred, fills the screen. -->
+    <Grid DataContext="{Binding SelectedGame}" IsVisible="{Binding $parent[UserControl].DataContext.HasSelection}">
+      <Image Source="{Binding BackgroundPath, Converter={x:Static app:PathToBitmapConverter.Instance}, ConverterParameter=900}"
+             Stretch="UniformToFill" Opacity="0.8" IsVisible="{Binding HasBackground}">
+        <Image.Effect><BlurEffect Radius="30" /></Image.Effect>
+      </Image>
+      <Image Source="{Binding CoverPath, Converter={x:Static app:PathToBitmapConverter.Instance}, ConverterParameter=500}"
+             Stretch="UniformToFill" Opacity="0.4" IsVisible="{Binding !HasBackground}">
+        <Image.Effect><BlurEffect Radius="45" /></Image.Effect>
+      </Image>
+    </Grid>
+    <Border>
+      <Border.Background>
+        <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+          <GradientStop Color="#30000000" Offset="0" />
+          <GradientStop Color="#D0000000" Offset="1" />
+        </LinearGradientBrush>
+      </Border.Background>
+    </Border>
+
+    <TextBlock Text="{Binding EmptyText}" Classes="muted" FontSize="20" HorizontalAlignment="Center" VerticalAlignment="Center"
+               IsVisible="{Binding IsEmpty}" />
+
+    <DockPanel IsVisible="{Binding !IsEmpty}">
+      <!-- What the pad does, along the bottom -->
+      <Border DockPanel.Dock="Bottom" Padding="56,14,56,26">
+        <StackPanel Orientation="Horizontal" Spacing="34" HorizontalAlignment="Center">
+          <TextBlock Classes="muted" FontSize="16" Text="A   Play" />
+          <TextBlock Classes="muted" FontSize="16" Text="Y   Favorite" />
+          <TextBlock Classes="muted" FontSize="16" Text="X   Details" />
+          <TextBlock Classes="muted" FontSize="16" Text="LB / RB   Sections" />
+          <TextBlock Classes="muted" FontSize="16" Text="F11   Leave Big Picture" />
+        </StackPanel>
+      </Border>
+
+      <!-- Title and play time of the selected game -->
+      <StackPanel DockPanel.Dock="Bottom" Margin="72,0,72,6" Spacing="4" DataContext="{Binding SelectedGame}">
+        <TextBlock Text="{Binding Title}" FontSize="38" FontWeight="Bold" TextTrimming="CharacterEllipsis" />
+        <StackPanel Orientation="Horizontal" Spacing="18">
+          <TextBlock Text="{Binding System}" Classes="muted" FontSize="18" />
+          <TextBlock Text="{Binding PlayTimeText}" Classes="muted" FontSize="18" />
+          <TextBlock Text="{Binding LastPlayedText, StringFormat='Last played: {0}'}" Classes="muted" FontSize="18" />
+          <TextBlock Text="â˜… Favorite" FontSize="18" Foreground="{DynamicResource WarningBrush}" IsVisible="{Binding IsFavorite}" />
+        </StackPanel>
+      </StackPanel>
+
+      <ListBox x:Name="Shelf" Classes="bp" ItemsSource="{Binding Games}" Background="Transparent" BorderThickness="0"
+               ScrollViewer.HorizontalScrollBarVisibility="Hidden" ScrollViewer.VerticalScrollBarVisibility="Disabled"
+               VerticalAlignment="Center" Padding="58,0">
+        <ListBox.ItemsPanel>
+          <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Margin="50,0" /></ItemsPanelTemplate>
+        </ListBox.ItemsPanel>
+        <ListBox.ItemTemplate>
+          <DataTemplate>
+            <Border Classes="cover" Classes.art="{Binding HasCover}" Width="240" Height="320" Background="{Binding CoverColor}">
+              <Grid>
+                <Image Source="{Binding CoverPath, Converter={x:Static app:PathToBitmapConverter.Instance}, ConverterParameter=500}"
+                       Stretch="Uniform" IsVisible="{Binding HasCover}" />
+                <TextBlock Text="{Binding Initial}" FontSize="96" FontWeight="Bold" Foreground="White" Opacity="0.35"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-30,0,0" IsVisible="{Binding !HasCover}" />
+                <Border Classes="scrim" IsVisible="{Binding !HasCover}" />
+                <TextBlock Text="{Binding Title}" Foreground="White" FontWeight="SemiBold" FontSize="18" TextWrapping="Wrap" MaxLines="3"
+                           VerticalAlignment="Bottom" Margin="16,0,16,16" IsVisible="{Binding !HasCover}" />
+              </Grid>
+            </Border>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </DockPanel>
+  </Grid>
+</UserControl>
