@@ -1,4 +1,4 @@
-using Rewind.Core.Models;
+﻿using Rewind.Core.Models;
 
 namespace Rewind.Core.Services;
 
@@ -9,4 +9,6 @@ public interface INavigator
     /// <summary>Opens the game's own page: its picture, play time and, later, its settings.</summary>
     void ShowDetails(GameItem game);
     void ExitGame();
+    /// <summary>Goes in or out of Big Picture, the full-screen mode made for a controller.</summary>
+    void ToggleBigPicture();
 }

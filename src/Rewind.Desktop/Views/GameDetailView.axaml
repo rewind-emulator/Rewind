@@ -1,4 +1,4 @@
-﻿<UserControl xmlns="https://github.com/avaloniaui"
+<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:app="using:Rewind.Desktop"
              x:Class="Rewind.Desktop.Views.GameDetailView">
@@ -6,11 +6,11 @@
     <!-- The game's background picture, blurred, behind the whole page. Falls back to the cover. -->
     <Image Source="{Binding Game.BackgroundPath, Converter={x:Static app:PathToBitmapConverter.Instance}, ConverterParameter=900}"
            Stretch="UniformToFill" Opacity="0.85" IsVisible="{Binding Game.HasBackground}">
-      <Image.Effect><BlurEffect Radius="28" /></Image.Effect>
+      <Image.Effect><BlurEffect Radius="10" /></Image.Effect>
     </Image>
     <Image Source="{Binding Game.CoverPath, Converter={x:Static app:PathToBitmapConverter.Instance}, ConverterParameter=500}"
            Stretch="UniformToFill" Opacity="0.35" IsVisible="{Binding !Game.HasBackground}">
-      <Image.Effect><BlurEffect Radius="40" /></Image.Effect>
+      <Image.Effect><BlurEffect Radius="18" /></Image.Effect>
     </Image>
     <Border>
       <Border.Background>
@@ -23,7 +23,7 @@
 
     <ScrollViewer>
       <StackPanel Margin="36,28,36,36" Spacing="22">
-        <Button Classes="ghost" Content="â† Back" HorizontalAlignment="Left" Padding="14,8" Command="{Binding BackCommand}" />
+        <Button Classes="ghost" Content="← Back" HorizontalAlignment="Left" Padding="14,8" Command="{Binding BackCommand}" />
 
         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="32">
           <Border Classes="cover" Classes.art="{Binding Game.HasCover}" Width="260" Height="350" VerticalAlignment="Top"
@@ -45,7 +45,7 @@
             <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,6,0,0">
               <Button Classes="accent" Padding="34,14" FontSize="16" Command="{Binding PlayCommand}">
                 <StackPanel Orientation="Horizontal" Spacing="8">
-                  <TextBlock Text="â–¶" VerticalAlignment="Center" />
+                  <TextBlock Text="▶" VerticalAlignment="Center" />
                   <TextBlock Text="Play" VerticalAlignment="Center" />
                 </StackPanel>
               </Button>
@@ -80,7 +80,7 @@
               <StackPanel Spacing="10">
                 <TextBlock Text="PICTURES" Classes="muted small" />
                 <StackPanel Orientation="Horizontal" Spacing="10">
-                  <Button Classes="ghost" Content="Choose coverâ€¦" Command="{Binding ChangeCoverCommand}" />
+                  <Button Classes="ghost" Content="Choose cover…" Command="{Binding ChangeCoverCommand}" />
                   <Button Classes="ghost" Content="Use original" IsVisible="{Binding Game.HasCustomCover}" Command="{Binding ResetCoverCommand}" />
                 </StackPanel>
                 <TextBlock Text="{Binding Error}" Classes="muted small" TextWrapping="Wrap" IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />

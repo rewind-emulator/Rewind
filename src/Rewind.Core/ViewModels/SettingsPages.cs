@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Rewind.Core.Input;
@@ -48,7 +48,6 @@ public partial class AppearanceViewModel : ObservableObject
         {
             new("Classic", "Sidebar on the left, content on the right"),
             new("Top bar", "Navigation across the top, more room for games"),
-            new("Big Picture", "Full screen, big covers, made for a controller and a TV (F11 leaves it)"),
         };
         Sync();
         settings.PropertyChanged += (_, e) =>

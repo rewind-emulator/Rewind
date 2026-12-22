@@ -1,4 +1,4 @@
-﻿<UserControl xmlns="https://github.com/avaloniaui"
+<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:app="using:Rewind.Desktop"
              x:Class="Rewind.Desktop.Views.BigPictureLibraryView">
@@ -30,11 +30,11 @@
     <Grid DataContext="{Binding SelectedGame}" IsVisible="{Binding $parent[UserControl].DataContext.HasSelection}">
       <Image Source="{Binding BackgroundPath, Converter={x:Static app:PathToBitmapConverter.Instance}, ConverterParameter=900}"
              Stretch="UniformToFill" Opacity="0.8" IsVisible="{Binding HasBackground}">
-        <Image.Effect><BlurEffect Radius="30" /></Image.Effect>
+        <Image.Effect><BlurEffect Radius="10" /></Image.Effect>
       </Image>
       <Image Source="{Binding CoverPath, Converter={x:Static app:PathToBitmapConverter.Instance}, ConverterParameter=500}"
              Stretch="UniformToFill" Opacity="0.4" IsVisible="{Binding !HasBackground}">
-        <Image.Effect><BlurEffect Radius="45" /></Image.Effect>
+        <Image.Effect><BlurEffect Radius="18" /></Image.Effect>
       </Image>
     </Grid>
     <Border>
@@ -57,7 +57,7 @@
           <TextBlock Classes="muted" FontSize="16" Text="Y   Favorite" />
           <TextBlock Classes="muted" FontSize="16" Text="X   Details" />
           <TextBlock Classes="muted" FontSize="16" Text="LB / RB   Sections" />
-          <TextBlock Classes="muted" FontSize="16" Text="F11   Leave Big Picture" />
+          <TextBlock Classes="muted" FontSize="16" Text="Start   Menu" />
         </StackPanel>
       </Border>
 
@@ -68,11 +68,11 @@
           <TextBlock Text="{Binding System}" Classes="muted" FontSize="18" />
           <TextBlock Text="{Binding PlayTimeText}" Classes="muted" FontSize="18" />
           <TextBlock Text="{Binding LastPlayedText, StringFormat='Last played: {0}'}" Classes="muted" FontSize="18" />
-          <TextBlock Text="â˜… Favorite" FontSize="18" Foreground="{DynamicResource WarningBrush}" IsVisible="{Binding IsFavorite}" />
+          <TextBlock Text="★ Favorite" FontSize="18" Foreground="{DynamicResource WarningBrush}" IsVisible="{Binding IsFavorite}" />
         </StackPanel>
       </StackPanel>
 
-      <ListBox x:Name="Shelf" Classes="bp" ItemsSource="{Binding Games}" Background="Transparent" BorderThickness="0"
+      <ListBox x:Name="Shelf" Classes="bp" FocusAdorner="{x:Null}" ItemsSource="{Binding Games}" Background="Transparent" BorderThickness="0"
                ScrollViewer.HorizontalScrollBarVisibility="Hidden" ScrollViewer.VerticalScrollBarVisibility="Disabled"
                VerticalAlignment="Center" Padding="58,0">
         <ListBox.ItemsPanel>

@@ -7,9 +7,7 @@ namespace Rewind.Desktop.Views;
 
 public partial class MainWindow : Window
 {
-    private const string BigPicture = "Big Picture";
     private MainViewModel? _vm;
-    private string _layoutBeforeBigPicture = "Classic";
 
     public MainWindow() => InitializeComponent();
 
@@ -17,13 +15,10 @@ public partial class MainWindow : Window
     {
         _vm = vm;
         DataContext = vm;
-        if (vm.Settings.LayoutName != BigPicture) _layoutBeforeBigPicture = vm.Settings.LayoutName;
-        ApplyLayout(vm.Settings.LayoutName);
+        ApplyShell();
         vm.Settings.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName != nameof(AppSettings.LayoutName)) return;
-            if (vm.Settings.LayoutName != BigPicture) _layoutBeforeBigPicture = vm.Settings.LayoutName;
-            ApplyLayout(vm.Settings.LayoutName);
+            if (e.PropertyName is nameof(AppSettings.LayoutName) or nameof(AppSettings.BigPictureMode)) ApplyShell();
         };
     }
 
@@ -32,20 +27,20 @@ public partial class MainWindow : Window
         base.OnKeyDown(e);
         // F11 goes in and out of Big Picture.
         if (e.Key != Key.F11 || _vm is null) return;
-        _vm.Settings.LayoutName = _vm.Settings.LayoutName == BigPicture ? _layoutBeforeBigPicture : BigPicture;
+        _vm.ToggleBigPicture();
         e.Handled = true;
     }
 
-    /// <summary>A layout theme is just a different shell over the same view-models.</summary>
-    private void ApplyLayout(string name)
+    /// <summary>
+    /// Big Picture is a mode, so it comes first; otherwise a layout theme is just a different shell over the
+    /// same view-models.
+    /// </summary>
+    private void ApplyShell()
     {
-        Host.Content = name switch
-        {
-            "Top bar" => new TopBarShell(),
-            BigPicture => new BigPictureShell(),
-            _ => new ClassicShell(),
-        };
+        if (_vm is null) return;
+        var bigPicture = _vm.Settings.BigPictureMode;
+        Host.Content = bigPicture ? new BigPictureShell() : _vm.Settings.LayoutName == "Top bar" ? new TopBarShell() : new ClassicShell();
         // Big Picture is for the sofa: the whole screen, nothing else on it.
-        WindowState = name == BigPicture ? WindowState.FullScreen : WindowState.Normal;
+        WindowState = bigPicture ? WindowState.FullScreen : WindowState.Normal;
     }
 }

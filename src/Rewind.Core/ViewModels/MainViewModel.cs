@@ -98,6 +98,8 @@ public partial class MainViewModel : ObservableObject, INavigator
 
     public void ExitGame() => Navigate(_activeNav);
 
+    public void ToggleBigPicture() => Settings.BigPictureMode = !Settings.BigPictureMode;
+
     /// <summary>Called when the app closes: ends a running game and lets its saves reach the sync folder.</summary>
     public void Shutdown()
     {

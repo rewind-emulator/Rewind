@@ -105,6 +105,8 @@ public partial class LibraryViewModel : ObservableObject
         if (SelectedGame is not null) _nav.Play(SelectedGame);
     }
 
+    [RelayCommand] private void ToggleBigPicture() => _nav.ToggleBigPicture();
+
     [RelayCommand]
     private void ShowDetails()
     {

@@ -3,6 +3,7 @@
              xmlns:vm="using:Rewind.Core.ViewModels"
              xmlns:views="using:Rewind.Desktop.Views"
              x:Class="Rewind.Desktop.Views.BigPictureShell">
+  <Grid>
   <DockPanel>
     <!-- Sections across the top, large and spaced out. LB / RB switch them. -->
     <Border DockPanel.Dock="Top" Padding="56,26,56,8" IsVisible="{Binding !IsPlaying}" Background="Transparent">
@@ -42,4 +43,21 @@
       </ContentControl.DataTemplates>
     </ContentControl>
   </DockPanel>
+
+  <!-- The menu Start opens: a panel from the left over a dimmed screen -->
+  <Grid x:Name="MenuLayer" IsVisible="False" Background="#B0000000">
+    <Border HorizontalAlignment="Left" Width="380" Background="{DynamicResource SidebarBrush}"
+            BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,1,0" Padding="28,40">
+      <StackPanel Spacing="18">
+        <TextBlock Text="Menu" Classes="h1" />
+        <ListBox x:Name="MenuList" Background="Transparent" BorderThickness="0" Padding="0">
+          <ListBox.ItemTemplate>
+            <DataTemplate><TextBlock Text="{Binding}" FontSize="22" Padding="10,12" /></DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+        <TextBlock Classes="muted" Text="A  Choose     B  Close" />
+      </StackPanel>
+    </Border>
+  </Grid>
+  </Grid>
 </UserControl>

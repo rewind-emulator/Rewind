@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace Rewind.Core.Services;
@@ -30,6 +30,9 @@ public partial class AppSettings : ObservableObject
     // Library: asking the databases for pictures tells them which games you have
     [ObservableProperty] private bool _downloadArt = true;
 
+    // Big Picture is a mode of the app, not a theme: it works with any layout
+    [ObservableProperty] private bool _bigPictureMode;
+
     public static string FilePath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Rewind", "settings.json");
 
@@ -54,7 +57,7 @@ public partial class AppSettings : ObservableObject
     {
         ThemeName = o.ThemeName; LayoutName = o.LayoutName;
         Scaling = o.Scaling; Filter = o.Filter; VSync = o.VSync; ShowFps = o.ShowFps;
-        CheckUpdates = o.CheckUpdates; DownloadArt = o.DownloadArt;
+        CheckUpdates = o.CheckUpdates; DownloadArt = o.DownloadArt; BigPictureMode = o.BigPictureMode;
         Volume = o.Volume; Muted = o.Muted; LatencyMs = o.LatencyMs;
     }
 

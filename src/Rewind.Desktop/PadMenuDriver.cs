@@ -1,4 +1,4 @@
-using Avalonia.Controls;
+﻿using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -27,6 +27,7 @@ public sealed class PadMenuDriver : IDisposable
         (GameButton.A, Key.Escape),  // east: back
         (GameButton.Y, Key.F),       // west: favorite
         (GameButton.X, Key.I),       // north: details
+        (GameButton.Start, Key.F1),   // opens the Big Picture menu
         (GameButton.L, Key.PageUp), (GameButton.R, Key.PageDown),
     };
 
