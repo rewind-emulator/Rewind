@@ -4,12 +4,6 @@
              xmlns:app="using:Rewind.Desktop"
              xmlns:views="using:Rewind.Desktop.Views"
              x:Class="Rewind.Desktop.Views.BigPictureShell">
-  <UserControl.Styles>
-    <!-- A pad has no mouse pointer: whatever has the focus must be easy to see. -->
-    <Style Selector="Button:focus, ToggleSwitch:focus, ComboBox:focus, Slider:focus, TextBox:focus">
-      <Setter Property="Effect"><DropShadowEffect Color="White" Opacity="0.85" BlurRadius="16" OffsetX="0" OffsetY="0" /></Setter>
-    </Style>
-  </UserControl.Styles>
   <Grid>
   <DockPanel>
     <!-- Sections across the top, large and spaced out. LB / RB switch them. -->

@@ -26,6 +26,7 @@
 
   <ItemGroup>
     <AvaloniaResource Include="Assets\Prompts\**\*.png" />
+    <AvaloniaResource Include="Assets\Systems\*.png" />
   </ItemGroup>
 
   <ItemGroup>

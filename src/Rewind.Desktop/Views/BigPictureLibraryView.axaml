@@ -103,8 +103,8 @@
               <Grid>
                 <Image Source="{Binding CoverPath, Converter={x:Static app:PathToBitmapConverter.Instance}, ConverterParameter=500}"
                        Stretch="Uniform" IsVisible="{Binding HasCover}" />
-                <TextBlock Text="{Binding Initial}" FontSize="96" FontWeight="Bold" Foreground="White" Opacity="0.35"
-                           HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-30,0,0" IsVisible="{Binding !HasCover}" />
+                <Image Source="{Binding System, Converter={x:Static app:SystemIconConverter.Instance}}" Width="120" Height="120" Opacity="0.45" Margin="0,-30,0,0" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasCover}" />
+                <Image Source="{Binding System, Converter={x:Static app:SystemIconConverter.Instance}}" Width="130" Height="130" Opacity="0.45" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasCover}" />
                 <Border Classes="scrim" IsVisible="{Binding !HasCover}" />
                 <TextBlock Text="{Binding Title}" Foreground="White" FontWeight="SemiBold" FontSize="18" TextWrapping="Wrap" MaxLines="3"
                            VerticalAlignment="Bottom" Margin="16,0,16,16" IsVisible="{Binding !HasCover}" />

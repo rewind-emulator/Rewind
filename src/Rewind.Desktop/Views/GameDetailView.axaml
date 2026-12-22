@@ -31,8 +31,7 @@
             <Grid>
               <Image Source="{Binding Game.CoverPath, Converter={x:Static app:PathToBitmapConverter.Instance}, ConverterParameter=700}"
                      Stretch="Uniform" IsVisible="{Binding Game.HasCover}" />
-              <TextBlock Text="{Binding Game.Initial}" FontSize="110" FontWeight="Bold" Foreground="White" Opacity="0.35"
-                         HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !Game.HasCover}" />
+              <Image Source="{Binding Game.System, Converter={x:Static app:SystemIconConverter.Instance}}" Width="140" Height="140" Opacity="0.45" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !Game.HasCover}" />
             </Grid>
           </Border>
 

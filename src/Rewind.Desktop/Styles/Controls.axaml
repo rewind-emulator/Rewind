@@ -118,6 +118,10 @@
   <Style Selector="Border.cover.selected">
     <Setter Property="BorderThickness" Value="3" />
   </Style>
+  <!-- Box art is never framed: the card just steps forward (below). -->
+  <Style Selector="Border.cover.selected.art">
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
   <Style Selector="Border.cover">
     <Setter Property="ClipToBounds" Value="True" />
     <Setter Property="Transitions">
@@ -126,12 +130,33 @@
       </Transitions>
     </Setter>
   </Style>
+  <!-- Keyboard and pad focus: a ring in the theme's accent colour, so it is clear where you are (a mouse click
+       does not show it). Buttons and boxes get a ring; a switch and a slider grow a little. -->
+  <!-- The system's own focus frame is white and ignores the theme: replaced by the ring below. -->
+  <Style Selector="Button, ToggleSwitch, ComboBox, Slider, TextBox, ListBoxItem">
+    <Setter Property="FocusAdorner" Value="{x:Null}" />
+  </Style>
+  <Style Selector="Button:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="BorderThickness" Value="3" />
+  </Style>
+  <Style Selector="ComboBox:focus-visible, TextBox:focus-visible">
+    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="BorderThickness" Value="3" />
+  </Style>
+  <Style Selector="ToggleSwitch:focus-visible, Slider:focus-visible">
+    <Setter Property="RenderTransform" Value="scale(1.07)" />
+  </Style>
   <!-- Box art has its own colours: show it on a neutral plate. -->
   <Style Selector="Border.cover.art">
-    <Setter Property="Background" Value="#15171D" />
+    <Setter Property="Background" Value="{DynamicResource CardBrush}" />
   </Style>
-  <Style Selector="Button.plain:pointerover Border.cover">
-    <Setter Property="RenderTransform" Value="scale(1.04)" />
+  <Style Selector="Button.plain:pointerover Border.cover, Button.plain:focus-visible Border.cover">
+    <Setter Property="RenderTransform" Value="scale(1.07)" />
+  </Style>
+  <!-- A card button has no ring of its own; its cover steps forward instead. -->
+  <Style Selector="Button.plain:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="BorderThickness" Value="0" />
   </Style>
   <!-- Light from the top, shade at the bottom: gives the flat colour some depth and keeps text readable. -->
   <Style Selector="Border.scrim">

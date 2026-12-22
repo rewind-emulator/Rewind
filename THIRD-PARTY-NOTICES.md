@@ -35,3 +35,14 @@ CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
 OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
+
+## Console pictures
+
+The console icons in `src/Rewind.Desktop/Assets/Systems` come from the RetroArch assets repository
+(https://github.com/libretro/retroarch-assets, `xmb/monochrome`), licensed CC BY 4.0. The licence text is in
+that folder (`LICENSE-retroarch-assets.txt`). The console names and logos remain the property of their owners.
+
+## Controller button pictures
+
+The button pictures in `src/Rewind.Desktop/Assets/Prompts` are from Kenney's Input Prompts pack
+(https://kenney.nl/assets/input-prompts), released to the public domain (CC0).

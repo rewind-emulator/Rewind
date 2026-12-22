@@ -45,8 +45,7 @@
                     <Grid>
                       <Image Source="{Binding CoverPath, Converter={x:Static app:PathToBitmapConverter.Instance}, ConverterParameter=400}"
                              Stretch="Uniform" IsVisible="{Binding HasCover}" />
-                      <TextBlock Text="{Binding Initial}" FontSize="72" FontWeight="Bold" Foreground="White" Opacity="0.35"
-                                 HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-30,0,0" IsVisible="{Binding !HasCover}" />
+                      <Image Source="{Binding System, Converter={x:Static app:SystemIconConverter.Instance}}" Width="90" Height="90" Opacity="0.45" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasCover}" />
                       <Border Classes="scrim" IsVisible="{Binding !HasCover}" />
                       <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="10" IsVisible="{Binding HasSyncBadge}"
                               Background="#B3000000" CornerRadius="10" Padding="7,2">
@@ -82,8 +81,7 @@
           <Grid>
             <Image Source="{Binding CoverPath, Converter={x:Static app:PathToBitmapConverter.Instance}, ConverterParameter=700}"
                    Stretch="Uniform" IsVisible="{Binding HasCover}" />
-            <TextBlock Text="{Binding Initial}" FontSize="110" FontWeight="Bold" Foreground="White" Opacity="0.35"
-                       HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasCover}" />
+            <Image Source="{Binding System, Converter={x:Static app:SystemIconConverter.Instance}}" Width="140" Height="140" Opacity="0.45" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasCover}" />
             <Border Classes="scrim" IsVisible="{Binding !HasCover}" />
           </Grid>
         </Border>

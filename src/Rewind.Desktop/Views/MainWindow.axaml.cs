@@ -9,7 +9,16 @@ public partial class MainWindow : Window
 {
     private MainViewModel? _vm;
 
-    public MainWindow() => InitializeComponent();
+    public MainWindow()
+    {
+        InitializeComponent();
+        // Desktop mode: the controller moves around the menus like it does in Big Picture (which handles its own keys).
+        AddHandler(KeyDownEvent, (_, e) =>
+        {
+            if (_vm is { Settings.BigPictureMode: false } vm && Host.Content is Control shell && PadNavigation.Handle(shell, vm, e))
+                e.Handled = true;
+        }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+    }
 
     public void Show(MainViewModel vm)
     {
