@@ -49,13 +49,17 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
     /// <summary>Set while the user has to choose between two saves before playing.</summary>
     [ObservableProperty] private ConflictItem? _conflict;
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(PauseText))]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(PauseText)), NotifyPropertyChangedFor(nameof(ShowPauseMenu))]
     private bool _isPaused;
+
+    /// <summary>The menu that comes up over a paused game: it works with a controller as well as the mouse.</summary>
+    public bool ShowPauseMenu => IsPaused && CanControl;
 
     [ObservableProperty] private string _statusMessage = "";
     [ObservableProperty] private string _screenMessage = "";
 
-    [ObservableProperty] private int _slot = 1;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(SlotText))] private int _slot = 1;
+    public string SlotText => $"Slot {Slot}";
 
     public string PauseText => IsPaused ? "Resume" : "Pause";
     public int[] Slots { get; } = { 1, 2, 3, 4, 5 };
@@ -169,6 +173,7 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
             : "Keys are set in Settings > Controls.";
         if (_gamepads?.Names is { Count: > 0 } names) StatusMessage = "Controller: " + string.Join(", ", names);
         OnPropertyChanged(nameof(CanControl));
+        OnPropertyChanged(nameof(ShowPauseMenu));
         OnPropertyChanged(nameof(Runner));
     }
 
@@ -182,6 +187,9 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
     [RelayCommand] private void SaveState() => Runner?.SaveState(Slot);
     [RelayCommand] private void LoadState() => Runner?.LoadState(Slot);
     [RelayCommand] private void Reset() => Runner?.Reset();
+    [RelayCommand] private void NextSlot() => Slot = Slot % Slots.Length + 1;
+    [RelayCommand] private void PreviousSlot() => Slot = (Slot + Slots.Length - 2) % Slots.Length + 1;
+    [RelayCommand] private void Resume() => IsPaused = false;
 
     /// <summary>Returns true when the key is bound to a joypad button.</summary>
     public bool HandleKey(string key, bool pressed)

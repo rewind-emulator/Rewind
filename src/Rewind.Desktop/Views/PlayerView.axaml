@@ -7,6 +7,27 @@
     <TextBlock x:Name="Message" Text="{Binding ScreenMessage}" Foreground="#AAAAAA" FontSize="14" Margin="16"
                TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center" HorizontalAlignment="Center" />
 
+    <!-- Paused: a menu in the middle, reachable with the D-pad (B/south chooses, A/east or Esc resumes). -->
+    <Border Background="#B8000000" IsVisible="{Binding ShowPauseMenu}">
+      <Border Classes="card" Padding="26" Width="380" HorizontalAlignment="Center" VerticalAlignment="Center">
+        <StackPanel Spacing="8">
+          <TextBlock Text="{Binding Title}" FontSize="20" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+          <TextBlock Text="Paused" Classes="muted" Margin="0,0,0,10" />
+          <Button x:Name="ResumeButton" Classes="accent" Content="Resume" Padding="16,13" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding ResumeCommand}" />
+          <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,6,0,0">
+            <Button Classes="ghost" Content="‹" Padding="18,10" Command="{Binding PreviousSlotCommand}" />
+            <TextBlock Grid.Column="1" Text="{Binding SlotText}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            <Button Grid.Column="2" Classes="ghost" Content="›" Padding="18,10" Command="{Binding NextSlotCommand}" />
+          </Grid>
+          <Button Classes="ghost" Content="Save state" Padding="16,12" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding SaveStateCommand}" />
+          <Button Classes="ghost" Content="Load state" Padding="16,12" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding LoadStateCommand}" />
+          <Button Classes="ghost" Content="Reset" Padding="16,12" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding ResetCommand}" />
+          <Button Classes="ghost" Content="Back to library" Padding="16,12" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding BackCommand}" />
+          <TextBlock Text="{Binding StatusMessage}" Classes="muted small" TextWrapping="Wrap" TextAlignment="Center" Margin="0,8,0,0" />
+        </StackPanel>
+      </Border>
+    </Border>
+
     <StackPanel VerticalAlignment="Bottom">
       <StackPanel Spacing="10" Margin="32,0,32,16" HorizontalAlignment="Center"
                   IsVisible="{Binding Download, Converter={x:Static ObjectConverters.IsNotNull}}">

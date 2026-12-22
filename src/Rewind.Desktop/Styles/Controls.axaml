@@ -122,13 +122,6 @@
     <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
     <Setter Property="CornerRadius" Value="{DynamicResource CardRadius}" />
   </Style>
-  <Style Selector="Border.cover.selected">
-    <Setter Property="BorderThickness" Value="3" />
-  </Style>
-  <!-- Box art is never framed: the card just steps forward (below). -->
-  <Style Selector="Border.cover.selected.art">
-    <Setter Property="BorderThickness" Value="0" />
-  </Style>
   <Style Selector="Border.cover">
     <Setter Property="ClipToBounds" Value="True" />
     <Setter Property="Transitions">
