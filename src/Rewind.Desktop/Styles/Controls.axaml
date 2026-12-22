@@ -104,17 +104,41 @@
   </Style>
   <Style Selector="Button.nav.active /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource CardBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="BorderThickness" Value="3,0,0,0" />
     <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
   </Style>
 
   <!-- Game cover -->
   <Style Selector="Border.cover">
-    <Setter Property="BorderThickness" Value="3" />
-    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
     <Setter Property="CornerRadius" Value="{DynamicResource CardRadius}" />
   </Style>
   <Style Selector="Border.cover.selected">
-    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="BorderThickness" Value="3" />
+  </Style>
+  <Style Selector="Border.cover">
+    <Setter Property="ClipToBounds" Value="True" />
+    <Setter Property="Transitions">
+      <Transitions>
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.12" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Button.plain:pointerover Border.cover">
+    <Setter Property="RenderTransform" Value="scale(1.04)" />
+  </Style>
+  <!-- Light from the top, shade at the bottom: gives the flat colour some depth and keeps text readable. -->
+  <Style Selector="Border.scrim">
+    <Setter Property="IsHitTestVisible" Value="False" />
+    <Setter Property="Background">
+      <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+        <GradientStop Color="#2EFFFFFF" Offset="0" />
+        <GradientStop Color="#00000000" Offset="0.35" />
+        <GradientStop Color="#B3000000" Offset="1" />
+      </LinearGradientBrush>
+    </Setter>
   </Style>
 
   <!-- Selectable option card (themes, layouts) -->

@@ -88,6 +88,7 @@ public sealed partial class GameCatalog : ObservableObject
                 var known = _entries.ToList();
                 var result = await Task.Run(() => LibraryScanner.Scan(folders, known));
                 if (_scanAgain) continue; // the folders changed meanwhile
+                var bios = await Task.Run(() => BiosImporter.Import(folders));
 
                 // Favorites and play dates may have changed while the scan ran.
                 var current = _entries.ToDictionary(e => e.Path, StringComparer.OrdinalIgnoreCase);
@@ -99,6 +100,7 @@ public sealed partial class GameCatalog : ObservableObject
                 if (changed) { Save(); Publish(); }
                 StatusText = result.Unrecognized == 0 ? "" : $"{result.Unrecognized} disc images could not be identified. "
                     + "Put them in a folder named after their console.";
+                if (bios.Count > 0) StatusText = $"Found {bios.Count} BIOS file{(bios.Count == 1 ? "" : "s")} next to your games. " + StatusText;
             } while (_scanAgain);
         }
         catch (Exception e)
