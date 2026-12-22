@@ -18,8 +18,9 @@ public partial class LibraryViewModel : ObservableObject
 
     private readonly Func<GameItem, bool> _shown;
 
-    public LibraryViewModel(GameCatalog catalog, INavigator nav, LibraryFilter filter, string title, string emptyText, Func<GameItem, bool> shown)
+    public LibraryViewModel(GameCatalog catalog, INavigator nav, LibraryFilter filter, string title, string emptyText, Func<GameItem, bool> shown, bool isSystemPage = false)
     {
+        IsSystemPage = isSystemPage;
         _catalog = catalog;
         _nav = nav;
         _filter = filter;
@@ -31,10 +32,12 @@ public partial class LibraryViewModel : ObservableObject
     }
 
     public string Title { get; }
+    /// <summary>One console's games, opened from the Systems page.</summary>
+    public bool IsSystemPage { get; }
     public string EmptyText { get; }
     public ObservableCollection<string> Systems { get; } = new();
     public GameCatalog Catalog => _catalog;
-    public bool HasNoFolders => _filter == LibraryFilter.All && _catalog.Folders.Count == 0;
+    public bool HasNoFolders => !IsSystemPage && _filter == LibraryFilter.All && _catalog.Folders.Count == 0;
     public ObservableCollection<GameItem> Games { get; } = new();
 
     [ObservableProperty] private string _searchText = "";
@@ -104,6 +107,8 @@ public partial class LibraryViewModel : ObservableObject
     {
         if (SelectedGame is not null) _nav.Play(SelectedGame);
     }
+
+    [RelayCommand] private void Back() => _nav.ExitSystem();
 
     [RelayCommand] private void ToggleBigPicture() => _nav.ToggleBigPicture();
 

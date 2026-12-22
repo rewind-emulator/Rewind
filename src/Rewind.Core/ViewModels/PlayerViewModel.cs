@@ -67,6 +67,12 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
     public int[] Slots { get; } = { 1, 2, 3, 4, 5 };
     public bool CanControl => Runner is not null;
 
+    /// <summary>Set while a standalone emulator's window is shown inside ours.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsEmbedded))] private int? _embeddedProcessId;
+    public bool IsEmbedded => EmbeddedProcessId is not null;
+    /// <summary>The page has been left: the game must end, not just move to another view.</summary>
+    public bool IsClosed => _closed;
+
     /// <summary>Set when the program for this console still has to be downloaded.</summary>
     [ObservableProperty] private ComponentItem? _download;
 
@@ -81,7 +87,11 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
 
     private void StartExternal(ExternalEmulator emulator)
     {
-        try { ScreenMessage = emulator.Launch(Game.RomPath!); }
+        try
+        {
+            ScreenMessage = emulator.Launch(Game.RomPath!);
+            if (_settings.EmulatorsInWindow && OperatingSystem.IsWindows()) EmbeddedProcessId = emulator.RunningProcessId;
+        }
         catch (Exception e) { ScreenMessage = $"{emulator.Name} could not start: {e.Message}"; }
     }
 

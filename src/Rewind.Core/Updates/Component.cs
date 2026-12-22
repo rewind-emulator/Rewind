@@ -47,6 +47,8 @@ public abstract class ExternalEmulator : Component
 {
     /// <summary>Starts the game and returns what to tell the user.</summary>
     public abstract string Launch(string gamePath);
+    /// <summary>The process of the game that is running now, so its window can be shown inside Rewind.</summary>
+    public virtual int? RunningProcessId => null;
 }
 
 /// <summary>Updating the app itself. Stores do this on phones, so it is optional.</summary>

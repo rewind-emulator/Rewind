@@ -25,6 +25,8 @@ public sealed class Emulator : ExternalEmulator
 
     private static Process? _running;
 
+    public override int? RunningProcessId => _running is { HasExited: false } ? _running.Id : null;
+
     public string Folder => Path.Combine(SaveStore.Root, "emulators", Key);
     private string ExecutablePath => Path.Combine(Folder, Executable);
     private string VersionPath => Path.Combine(Folder, "rewind.version.json");

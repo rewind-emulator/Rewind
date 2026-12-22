@@ -16,6 +16,7 @@ namespace Rewind.Desktop.Views;
 public partial class PlayerView : UserControl
 {
     private PlayerViewModel? _vm;
+    private ProcessWindowHost? _host;
     private TopLevel? _window;
     private WriteableBitmap? _bitmap;
     private int _framePending;
@@ -25,6 +26,7 @@ public partial class PlayerView : UserControl
     public PlayerView()
     {
         InitializeComponent();
+        CloseGame.Click += (_, _) => _host?.RequestClose();
         _idle.Tick += (_, _) =>
         {
             // Still for a few seconds: the bar and the mouse pointer get out of the picture's way.
@@ -69,11 +71,15 @@ public partial class PlayerView : UserControl
         if (_vm is not null) _vm.PropertyChanged += OnViewModelChanged;
         StartRunner();
         UpdateBar();
+        AttachEmulator();
         if (_vm?.ShowPauseMenu == true) Dispatcher.UIThread.Post(() => ResumeButton.Focus(NavigationMethod.Directional), DispatcherPriority.Loaded);
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        // Leaving the game closes the emulator; only swapping the shell gives its window back for a moment.
+        if (_vm?.IsClosed == true) _host?.RequestClose();
+        _host?.Release();
         _window?.RemoveHandler(KeyDownEvent, OnGameKeyDown);
         _window?.RemoveHandler(KeyUpEvent, OnGameKeyUp);
         _idle.Stop();
@@ -84,8 +90,25 @@ public partial class PlayerView : UserControl
         base.OnDetachedFromVisualTree(e);
     }
 
+    private void AttachEmulator()
+    {
+        // After the layout pass, so the window it goes into exists.
+        if (_vm?.EmbeddedProcessId is not { } pid) return;
+        // Made only when needed: a game of our own has no use for a second window.
+        if (_host is null)
+        {
+            _host = new ProcessWindowHost();
+            _host.IdleChanged += idle => HostBar.IsVisible = !idle;
+            _host.Exited += () => _vm?.BackCommand.Execute(null);
+            HostSlot.Child = _host;
+        }
+        var host = _host;
+        Dispatcher.UIThread.Post(() => host.Attach(pid), DispatcherPriority.Loaded);
+    }
+
     private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(PlayerViewModel.EmbeddedProcessId)) AttachEmulator();
         if (e.PropertyName == nameof(PlayerViewModel.Runner)) StartRunner();
         if (e.PropertyName is nameof(PlayerViewModel.Runner) or nameof(PlayerViewModel.Conflict) or nameof(PlayerViewModel.IsPaused)) UpdateBar();
         // Paused: start on "Resume" so the D-pad is not spent only on focusing.

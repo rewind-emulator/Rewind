@@ -22,6 +22,7 @@ public partial class NavItem : ObservableObject
 public partial class MainViewModel : ObservableObject, INavigator
 {
     private NavItem _activeNav;
+    private LibraryViewModel? _systemPage; // the console whose games are open under "Systems"
     private readonly GameCatalog _catalog;
     private readonly IReadOnlyList<BindingRow> _bindings = ControlsSettingsViewModel.Defaults();
 
@@ -52,6 +53,8 @@ public partial class MainViewModel : ObservableObject, INavigator
         {
             new("Library",   "M3,3H11V11H3Z M13,3H21V11H13Z M3,13H11V21H3Z M13,13H21V21H13Z",
                 new LibraryViewModel(catalog, this, LibraryFilter.All, "Library", "No games to show.", shown)),
+            new("Systems",   "M2,8H22V17H2Z M6,10H8V12H10V14H8V16H6V14H4V12H6Z",
+                new SystemsViewModel(catalog, this, shown)),
             new("Recent",    "F0 M12,2A10,10 0 1 0 12,22A10,10 0 1 0 12,2Z M11,6H13V11.6L16.6,13.7L15.6,15.4L11,12.7Z",
                 new LibraryViewModel(catalog, this, LibraryFilter.Recent, "Recent", "Games you play show up here.", shown)),
             new("Favorites", "M12,2L15,9L22,9.5L16.5,14L18.5,21L12,17L5.5,21L7.5,14L2,9.5L9,9Z",
@@ -83,6 +86,7 @@ public partial class MainViewModel : ObservableObject, INavigator
     {
         if (item is null) return;
         _activeNav = item;
+        _systemPage = null;
         foreach (var n in NavItems) n.IsActive = n == item;
         if (item.Page is LibraryViewModel lib) lib.Refresh();
         CurrentPage = item.Page;
@@ -96,7 +100,20 @@ public partial class MainViewModel : ObservableObject, INavigator
 
     public void ShowDetails(GameItem game) => CurrentPage = new GameDetailViewModel(game, this, Art, _imagePicker);
 
-    public void ExitGame() => Navigate(_activeNav);
+    public void ExitGame()
+    {
+        // A game started from a console's page goes back there, not to the list of consoles.
+        if (_systemPage is { } page) { page.Refresh(); CurrentPage = page; }
+        else Navigate(_activeNav);
+    }
+
+    public void ShowSystem(LibraryViewModel page)
+    {
+        _systemPage = page;
+        CurrentPage = page;
+    }
+
+    public void ExitSystem() => Navigate(_activeNav);
 
     [RelayCommand]
     public void ToggleBigPicture() => Settings.BigPictureMode = !Settings.BigPictureMode;

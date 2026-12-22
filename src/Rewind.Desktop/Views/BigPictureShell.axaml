@@ -48,6 +48,12 @@
             <views:SettingsView />
           </LayoutTransformControl>
         </DataTemplate>
+        <DataTemplate DataType="vm:SystemsViewModel">
+          <LayoutTransformControl>
+            <LayoutTransformControl.LayoutTransform><ScaleTransform ScaleX="1.3" ScaleY="1.3" /></LayoutTransformControl.LayoutTransform>
+            <views:SystemsView />
+          </LayoutTransformControl>
+        </DataTemplate>
         <DataTemplate DataType="vm:GameDetailViewModel">
           <LayoutTransformControl>
             <LayoutTransformControl.LayoutTransform><ScaleTransform ScaleX="1.25" ScaleY="1.25" /></LayoutTransformControl.LayoutTransform>

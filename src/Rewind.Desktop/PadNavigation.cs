@@ -36,7 +36,8 @@ public static class PadNavigation
         if (e.Key == Key.Escape)
         {
             if (vm.CurrentPage is GameDetailViewModel detail) detail.BackCommand.Execute(null);
-            else if (vm.CurrentPage is SettingsViewModel) vm.NavigateCommand.Execute(vm.NavItems[0]);
+            else if (vm.CurrentPage is LibraryViewModel { IsSystemPage: true } system) system.BackCommand.Execute(null);
+            else if (vm.CurrentPage is SettingsViewModel or SystemsViewModel) vm.NavigateCommand.Execute(vm.NavItems[0]);
             else return false;
             return true;
         }

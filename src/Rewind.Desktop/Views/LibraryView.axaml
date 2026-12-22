@@ -6,6 +6,8 @@
     <DockPanel Margin="36,32,16,0">
       <StackPanel DockPanel.Dock="Top" Spacing="18" Margin="0,0,0,24">
         <StackPanel Orientation="Horizontal" Spacing="12">
+          <Button Classes="ghost" Content="‹ Systems" Padding="14,8" VerticalAlignment="Center"
+                  IsVisible="{Binding IsSystemPage}" Command="{Binding BackCommand}" />
           <TextBlock Text="{Binding Title}" Classes="h1" />
           <TextBlock Text="{Binding CountText}" Classes="muted" VerticalAlignment="Bottom" Margin="0,0,0,4" />
           <TextBlock Text="{Binding Catalog.StatusText}" Classes="muted small" VerticalAlignment="Bottom" Margin="8,0,0,5"

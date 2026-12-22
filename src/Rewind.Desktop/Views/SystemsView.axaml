@@ -1,0 +1,37 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:app="using:Rewind.Desktop"
+             x:Class="Rewind.Desktop.Views.SystemsView">
+  <DockPanel Margin="36,32,16,0">
+    <TextBlock DockPanel.Dock="Top" Text="Systems" Classes="h1" Margin="0,0,0,24" />
+    <Grid>
+      <TextBlock Text="Consoles appear here once the library has games." Classes="muted" IsVisible="{Binding IsEmpty}"
+                 HorizontalAlignment="Center" VerticalAlignment="Center" />
+      <ScrollViewer>
+        <ItemsControl ItemsSource="{Binding Systems}" Margin="10,12,0,0">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Button Classes="plain" Margin="0,0,18,18"
+                      Command="{Binding $parent[ItemsControl].DataContext.OpenCommand}" CommandParameter="{Binding}">
+                <Border Width="200" Height="190" CornerRadius="{DynamicResource CardRadius}" Background="{Binding Color}">
+                  <Grid>
+                    <Border Classes="scrim" CornerRadius="{DynamicResource CardRadius}" />
+                    <Image Classes="sysicon" Source="{Binding Name, Converter={x:Static app:SystemIconConverter.Instance}}"
+                           Width="100" Height="100" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="0,-28,0,0" />
+                    <StackPanel VerticalAlignment="Bottom" Margin="14,0,14,14" Spacing="2">
+                      <TextBlock Text="{Binding Name}" Foreground="White" FontWeight="SemiBold" FontSize="15" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Text="{Binding CountText}" Foreground="#CCFFFFFF" FontSize="12" />
+                    </StackPanel>
+                  </Grid>
+                </Border>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+    </Grid>
+  </DockPanel>
+</UserControl>
