@@ -11,7 +11,7 @@
           <TextBlock Text="{Binding Catalog.StatusText}" Classes="muted small" VerticalAlignment="Bottom" Margin="8,0,0,5"
                      MaxWidth="420" TextTrimming="CharacterEllipsis" />
         </StackPanel>
-        <Grid ColumnDefinitions="*,190,Auto,Auto,Auto" ColumnSpacing="10">
+        <Grid ColumnDefinitions="*,190,Auto,Auto" ColumnSpacing="10">
           <TextBox Text="{Binding SearchText}" Watermark="Search games" Padding="14,11" />
           <ComboBox Grid.Column="1" ItemsSource="{Binding Systems}" SelectedItem="{Binding SelectedSystem}"
                     HorizontalAlignment="Stretch" Padding="14,11" />
@@ -19,8 +19,6 @@
                   IsVisible="{Binding !HasNoFolders}" Command="{Binding Catalog.AddFolderCommand}" />
           <Button Grid.Column="3" Classes="ghost" Content="Rescan" Padding="16,11"
                   IsVisible="{Binding !HasNoFolders}" Command="{Binding Catalog.ScanCommand}" />
-          <Button Grid.Column="4" Classes="accent" Content="Big Picture" Padding="16,11" ToolTip.Tip="Full screen, made for a controller (F11)"
-                  Command="{Binding ToggleBigPictureCommand}" />
         </Grid>
       </StackPanel>
 
@@ -40,11 +38,11 @@
                 <Button Classes="plain" Width="172" Margin="0,0,18,20" ToolTip.Tip="{Binding Title}"
                         Command="{Binding $parent[ItemsControl].DataContext.SelectCommand}"
                         CommandParameter="{Binding}">
-                  <Border Classes="cover tile" Classes.selected="{Binding IsSelected}" Classes.art="{Binding HasCover}"
-                          Background="{Binding CoverColor}">
+                  <Border Classes="cover tile" Classes.selected="{Binding IsSelected}" Classes.art="{Binding HasCover}">
                     <Grid>
+<Border Background="{Binding CoverColor}" IsVisible="{Binding !HasCover}" />
                       <Border CornerRadius="{DynamicResource CardRadius}" IsVisible="{Binding HasCover}"><Border.Background><ImageBrush Stretch="Uniform" Source="{Binding CoverPath, Converter={x:Static app:PathToBitmapConverter.Instance}, ConverterParameter=400}" /></Border.Background></Border>
-                      <Image Source="{Binding System, Converter={x:Static app:SystemIconConverter.Instance}}" Width="90" Height="90" Opacity="0.45" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasCover}" />
+                      <Image Classes="sysicon" Source="{Binding System, Converter={x:Static app:SystemIconConverter.Instance}}" Width="90" Height="90" Opacity="0.45" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasCover}" />
                       <Border Classes="scrim" IsVisible="{Binding !HasCover}" />
                       <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="10" IsVisible="{Binding HasSyncBadge}"
                               Background="#B3000000" CornerRadius="10" Padding="7,2">
@@ -76,8 +74,9 @@
       <Image Source="{Binding BackgroundPath, Converter={x:Static app:PathToBitmapConverter.Instance}, ConverterParameter=700}"
              Stretch="UniformToFill" Opacity="0.22" IsVisible="{Binding HasBackground}" />
       <StackPanel Spacing="12" Margin="22">
-        <Border Classes="cover" Classes.art="{Binding HasCover}" Height="250" Background="{Binding CoverColor}">
+        <Border Classes="cover" Classes.art="{Binding HasCover}" Height="250">
           <Grid>
+<Border Background="{Binding CoverColor}" IsVisible="{Binding !HasCover}" />
             <Border CornerRadius="{DynamicResource CardRadius}" IsVisible="{Binding HasCover}"><Border.Background><ImageBrush Stretch="Uniform" Source="{Binding CoverPath, Converter={x:Static app:PathToBitmapConverter.Instance}, ConverterParameter=700}" /></Border.Background></Border>
             <Image Source="{Binding System, Converter={x:Static app:SystemIconConverter.Instance}}" Width="140" Height="140" Opacity="0.45" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasCover}" />
             <Border Classes="scrim" IsVisible="{Binding !HasCover}" />

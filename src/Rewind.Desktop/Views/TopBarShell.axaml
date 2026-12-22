@@ -12,11 +12,14 @@
           <TextBlock Text="Rewind" FontSize="19" FontWeight="SemiBold" VerticalAlignment="Center" />
         </StackPanel>
 
-        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
+          <Button Classes="accent" Content="Big Picture" Padding="14,7" ToolTip.Tip="Full screen, made for a controller (F11)" Command="{Binding ToggleBigPictureCommand}" />
+          <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
           <Ellipse Width="8" Height="8" Fill="{DynamicResource SuccessBrush}" VerticalAlignment="Center" />
           <TextBlock Text="{Binding CloudSync.StatusText}" Classes="muted small" VerticalAlignment="Center" />
           <TextBlock Text="{Binding CloudSync.ConflictText}" IsVisible="{Binding CloudSync.HasConflicts}"
                      Foreground="{DynamicResource WarningBrush}" Classes="small" VerticalAlignment="Center" />
+          </StackPanel>
         </StackPanel>
 
         <ItemsControl ItemsSource="{Binding NavItems}">

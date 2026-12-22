@@ -155,8 +155,17 @@
     <Setter Property="RenderTransform" Value="scale(1.07)" />
   </Style>
   <!-- Box art has its own colours: show it on a neutral plate. -->
-  <Style Selector="Border.cover.art">
+  <Style Selector="Border.cover">
     <Setter Property="Background" Value="{DynamicResource CardBrush}" />
+  </Style>
+  <!-- The console picture on a card without a cover grows with the card. -->
+  <Style Selector="Image.sysicon">
+    <Setter Property="Transitions">
+      <Transitions><TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.12" /></Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Button.plain:pointerover Image.sysicon, Button.plain:focus-visible Image.sysicon">
+    <Setter Property="RenderTransform" Value="scale(1.18)" />
   </Style>
   <!-- A library card steps forward by really growing (a scale transform loses the rounded corners of the clipped
        cover), so it grows from its middle: bigger size, negative margin, and above its neighbours. -->

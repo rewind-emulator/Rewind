@@ -26,9 +26,9 @@
         <Button Classes="ghost" Content="← Back" HorizontalAlignment="Left" Padding="14,8" Command="{Binding BackCommand}" />
 
         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="32">
-          <Border Classes="cover" Classes.art="{Binding Game.HasCover}" Width="260" Height="350" VerticalAlignment="Top"
-                  Background="{Binding Game.CoverColor}">
+          <Border Classes="cover" Classes.art="{Binding Game.HasCover}" Width="260" Height="350" VerticalAlignment="Top">
             <Grid>
+<Border Background="{Binding Game.CoverColor}" IsVisible="{Binding !Game.HasCover}" />
               <Border CornerRadius="{DynamicResource CardRadius}" IsVisible="{Binding Game.HasCover}"><Border.Background><ImageBrush Stretch="Uniform" Source="{Binding Game.CoverPath, Converter={x:Static app:PathToBitmapConverter.Instance}, ConverterParameter=700}" /></Border.Background></Border>
               <Image Source="{Binding Game.System, Converter={x:Static app:SystemIconConverter.Instance}}" Width="140" Height="140" Opacity="0.45" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !Game.HasCover}" />
             </Grid>

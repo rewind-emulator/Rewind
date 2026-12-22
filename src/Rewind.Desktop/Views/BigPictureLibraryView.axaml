@@ -99,11 +99,11 @@
         </ListBox.ItemsPanel>
         <ListBox.ItemTemplate>
           <DataTemplate>
-            <Border Classes="cover" Classes.art="{Binding HasCover}" Width="240" Height="320" Background="{Binding CoverColor}">
+            <Border Classes="cover" Classes.art="{Binding HasCover}" Width="240" Height="320">
               <Grid>
+<Border Background="{Binding CoverColor}" IsVisible="{Binding !HasCover}" />
                 <Border CornerRadius="{DynamicResource CardRadius}" IsVisible="{Binding HasCover}"><Border.Background><ImageBrush Stretch="Uniform" Source="{Binding CoverPath, Converter={x:Static app:PathToBitmapConverter.Instance}, ConverterParameter=500}" /></Border.Background></Border>
                 <Image Source="{Binding System, Converter={x:Static app:SystemIconConverter.Instance}}" Width="120" Height="120" Opacity="0.45" Margin="0,-30,0,0" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasCover}" />
-                <Image Source="{Binding System, Converter={x:Static app:SystemIconConverter.Instance}}" Width="130" Height="130" Opacity="0.45" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasCover}" />
                 <Border Classes="scrim" IsVisible="{Binding !HasCover}" />
                 <TextBlock Text="{Binding Title}" Foreground="White" FontWeight="SemiBold" FontSize="18" TextWrapping="Wrap" MaxLines="3"
                            VerticalAlignment="Bottom" Margin="16,0,16,16" IsVisible="{Binding !HasCover}" />
