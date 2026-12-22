@@ -126,6 +126,10 @@
       </Transitions>
     </Setter>
   </Style>
+  <!-- Box art has its own colours: show it on a neutral plate. -->
+  <Style Selector="Border.cover.art">
+    <Setter Property="Background" Value="#15171D" />
+  </Style>
   <Style Selector="Button.plain:pointerover Border.cover">
     <Setter Property="RenderTransform" Value="scale(1.04)" />
   </Style>

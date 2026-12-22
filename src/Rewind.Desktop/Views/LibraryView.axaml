@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:app="using:Rewind.Desktop"
              x:Class="Rewind.Desktop.Views.LibraryView">
   <Grid ColumnDefinitions="*,330">
     <DockPanel Margin="36,32,16,0">
@@ -34,15 +35,17 @@
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate>
-                <Button Classes="plain" Width="172" Margin="0,0,18,20"
+                <Button Classes="plain" Width="172" Margin="0,0,18,20" ToolTip.Tip="{Binding Title}"
                         Command="{Binding $parent[ItemsControl].DataContext.SelectCommand}"
                         CommandParameter="{Binding}">
-                  <Border Classes="cover" Classes.selected="{Binding IsSelected}"
+                  <Border Classes="cover" Classes.selected="{Binding IsSelected}" Classes.art="{Binding HasCover}"
                           Width="172" Height="230" Background="{Binding CoverColor}">
                     <Grid>
+                      <Image Source="{Binding CoverPath, Converter={x:Static app:PathToBitmapConverter.Instance}, ConverterParameter=400}"
+                             Stretch="Uniform" IsVisible="{Binding HasCover}" />
                       <TextBlock Text="{Binding Initial}" FontSize="72" FontWeight="Bold" Foreground="White" Opacity="0.35"
-                                 HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-30,0,0" />
-                      <Border Classes="scrim" />
+                                 HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-30,0,0" IsVisible="{Binding !HasCover}" />
+                      <Border Classes="scrim" IsVisible="{Binding !HasCover}" />
                       <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="10" IsVisible="{Binding HasSyncBadge}"
                               Background="#B3000000" CornerRadius="10" Padding="7,2">
                         <Grid>
@@ -51,7 +54,7 @@
                           <TextBlock Text="!" IsVisible="{Binding IsConflict}" Foreground="{DynamicResource WarningBrush}" FontWeight="Bold" />
                         </Grid>
                       </Border>
-                      <StackPanel VerticalAlignment="Bottom" Margin="12,0,12,12" Spacing="2">
+                      <StackPanel VerticalAlignment="Bottom" Margin="12,0,12,12" Spacing="2" IsVisible="{Binding !HasCover}">
                         <TextBlock Text="{Binding Title}" Foreground="White" FontWeight="SemiBold" FontSize="14"
                                    TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" HorizontalAlignment="Left" />
                         <TextBlock Text="{Binding System}" Foreground="#CCFFFFFF" FontSize="11" HorizontalAlignment="Left" />
@@ -66,14 +69,20 @@
       </Grid>
     </DockPanel>
 
-    <Border Grid.Column="1" Classes="card" Margin="8,32,28,28" Padding="22" VerticalAlignment="Stretch"
+    <Border Grid.Column="1" Classes="card" Margin="8,32,28,28" Padding="0" VerticalAlignment="Stretch" ClipToBounds="True"
             IsVisible="{Binding HasSelection}">
-      <StackPanel Spacing="12" DataContext="{Binding SelectedGame}">
-        <Border Classes="cover" Height="250" Background="{Binding CoverColor}">
+     <Grid DataContext="{Binding SelectedGame}">
+      <!-- The game's own background picture, faint, behind everything -->
+      <Image Source="{Binding BackgroundPath, Converter={x:Static app:PathToBitmapConverter.Instance}, ConverterParameter=700}"
+             Stretch="UniformToFill" Opacity="0.22" IsVisible="{Binding HasBackground}" />
+      <StackPanel Spacing="12" Margin="22">
+        <Border Classes="cover" Classes.art="{Binding HasCover}" Height="250" Background="{Binding CoverColor}">
           <Grid>
+            <Image Source="{Binding CoverPath, Converter={x:Static app:PathToBitmapConverter.Instance}, ConverterParameter=700}"
+                   Stretch="Uniform" IsVisible="{Binding HasCover}" />
             <TextBlock Text="{Binding Initial}" FontSize="110" FontWeight="Bold" Foreground="White" Opacity="0.35"
-                       HorizontalAlignment="Center" VerticalAlignment="Center" />
-            <Border Classes="scrim" />
+                       HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasCover}" />
+            <Border Classes="scrim" IsVisible="{Binding !HasCover}" />
           </Grid>
         </Border>
         <StackPanel Spacing="2" Margin="0,6,0,0">
@@ -90,6 +99,8 @@
         </Button>
         <Button Classes="ghost" Content="{Binding FavoriteText}" HorizontalAlignment="Stretch"
                 Command="{Binding $parent[UserControl].DataContext.ToggleFavoriteCommand}" />
+        <Button Classes="ghost" Content="Details" HorizontalAlignment="Stretch"
+                Command="{Binding $parent[UserControl].DataContext.ShowDetailsCommand}" />
 
         <Border Height="1" Background="{DynamicResource LineBrush}" Margin="0,6" />
         <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
@@ -111,6 +122,7 @@
         <TextBlock Text="{Binding LocationText}" Classes="muted small" TextWrapping="Wrap" MaxLines="2"
                    TextTrimming="CharacterEllipsis" Opacity="0.7" Margin="0,4,0,0" />
       </StackPanel>
+     </Grid>
     </Border>
   </Grid>
 </UserControl>

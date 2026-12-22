@@ -4,7 +4,7 @@ using Rewind.Core.Services;
 
 namespace Rewind.Desktop;
 
-public sealed class FolderPicker : IFolderPicker
+public sealed class FolderPicker : IFolderPicker, IImagePicker
 {
     private readonly TopLevel _owner;
 
@@ -14,6 +14,17 @@ public sealed class FolderPicker : IFolderPicker
     {
         var picked = await _owner.StorageProvider.OpenFolderPickerAsync(
             new FolderPickerOpenOptions { Title = "Choose a folder with games" });
+        return picked.Count > 0 ? picked[0].TryGetLocalPath() : null;
+    }
+
+    public async Task<string?> PickImageAsync()
+    {
+        var picked = await _owner.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Choose a picture for this game",
+            AllowMultiple = false,
+            FileTypeFilter = new[] { new FilePickerFileType("Pictures") { Patterns = new[] { "*.png", "*.jpg", "*.jpeg", "*.webp", "*.bmp" } } },
+        });
         return picked.Count > 0 ? picked[0].TryGetLocalPath() : null;
     }
 }

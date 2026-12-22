@@ -20,6 +20,14 @@ public partial class GameItem : ObservableObject
     public string Title { get; }
     public string? RomPath { get; init; }
     public string Id { get; init; } = "";
+    /// <summary>The ID stored inside an Xbox or Xbox 360 game, which is how its pictures are found.</summary>
+    public string? TitleId { get; init; }
+
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasCover))] private string? _coverPath;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasBackground))] private string? _backgroundPath;
+    [ObservableProperty] private bool _hasCustomCover;
+    public bool HasCover => CoverPath is not null;
+    public bool HasBackground => BackgroundPath is not null;
     public bool IsMissing { get; init; }
     public string LocationText => IsMissing ? $"File not found: {RomPath}" : RomPath ?? "";
     public string System { get; }

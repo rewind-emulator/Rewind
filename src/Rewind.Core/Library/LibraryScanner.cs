@@ -16,6 +16,10 @@ public sealed record LibraryEntry
     public bool IsMissing { get; init; }
     public bool Favorite { get; init; }
     public DateTime? LastPlayed { get; init; }
+    /// <summary>Xbox and Xbox 360: found inside the game.</summary>
+    public string? TitleId { get; init; }
+    /// <summary>Entries saved by an older version lack things newer ones read, so they are read again once.</summary>
+    public int Schema { get; init; }
 }
 
 public sealed record ScanResult(List<LibraryEntry> Games, int Unrecognized);
@@ -23,6 +27,7 @@ public sealed record ScanResult(List<LibraryEntry> Games, int Unrecognized);
 /// <summary>Walks the library folders. Only new or changed files are opened.</summary>
 public static class LibraryScanner
 {
+    private const int CurrentSchema = 1;
     private static readonly EnumerationOptions Everything = new() { IgnoreInaccessible = true };
 
     public static ScanResult Scan(IReadOnlyList<string> folders, IReadOnlyList<LibraryEntry> known)
@@ -40,7 +45,7 @@ public static class LibraryScanner
             try
             {
                 var file = new FileInfo(path);
-                if (old is not null && old.Size == file.Length && old.ModifiedAt == file.LastWriteTimeUtc.Ticks)
+                if (old is { Schema: >= CurrentSchema } && old.Size == file.Length && old.ModifiedAt == file.LastWriteTimeUtc.Ticks)
                 {
                     found[path] = old with { IsMissing = false };
                     continue;
@@ -66,6 +71,8 @@ public static class LibraryScanner
                     AddedAt = old?.AddedAt ?? DateTime.UtcNow,
                     Favorite = old?.Favorite ?? false,
                     LastPlayed = old?.LastPlayed,
+                    TitleId = identified.TitleId,
+                    Schema = CurrentSchema,
                 };
             }
             catch (Exception e) when (IsBroken(e))
@@ -148,7 +155,13 @@ public static class LibraryScanner
             var psp = At("EBOOT.PBP");
             if (File.Exists(psp)) return (psp, new("PSP"));
             var x360 = At("default.xex");
-            if (File.Exists(x360)) return (x360, new("Xbox 360"));
+            if (File.Exists(x360))
+            {
+                using var xex = File.OpenRead(x360);
+                var head = new byte[0x4000];
+                var read = xex.ReadAtLeast(head, head.Length, throwOnEndOfStream: false);
+                return (x360, new("Xbox 360", null, XboxDisc.XexTitleId(head[..read])));
+            }
             var xbox = At("default.xbe");
             if (File.Exists(xbox)) return (xbox, GameIdentifier.Identify(xbox, folder));
         }

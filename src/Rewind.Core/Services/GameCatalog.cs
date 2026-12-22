@@ -12,6 +12,12 @@ public interface IFolderPicker
     Task<string?> PickFolderAsync();
 }
 
+/// <summary>Asks the user for a picture file. Each platform head supplies its own.</summary>
+public interface IImagePicker
+{
+    Task<string?> PickImageAsync();
+}
+
 /// <summary>
 /// The game library: the folders the user chose and the games found in them, saved in library.json.
 /// Create and use it on the UI thread; only the scan itself runs in the background.
@@ -116,7 +122,7 @@ public sealed partial class GameCatalog : ObservableObject
         {
             var item = new GameItem(entry.Title, entry.System, GameSystems.Find(entry.System)?.Color ?? "#495057",
                 0, entry.LastPlayed?.ToLocalTime(), entry.Favorite, SyncState.None)
-            { RomPath = entry.Path, Id = entry.Id, IsMissing = entry.IsMissing };
+            { RomPath = entry.Path, Id = entry.Id, IsMissing = entry.IsMissing, TitleId = entry.TitleId };
             item.PropertyChanged += (_, e) =>
             {
                 if (e.PropertyName == nameof(GameItem.IsFavorite)) Update(item, x => x with { Favorite = item.IsFavorite });

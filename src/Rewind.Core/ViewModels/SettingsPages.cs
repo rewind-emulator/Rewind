@@ -139,13 +139,15 @@ public partial class ControlsSettingsViewModel : ObservableObject
 
 public sealed class FoldersSettingsViewModel : ObservableObject
 {
-    public FoldersSettingsViewModel(GameCatalog catalog)
+    public FoldersSettingsViewModel(GameCatalog catalog, AppSettings settings)
     {
         Catalog = catalog;
+        Settings = settings;
         catalog.Changed += () => OnPropertyChanged(nameof(Folders));
     }
 
     public GameCatalog Catalog { get; }
+    public AppSettings Settings { get; }
     public IReadOnlyList<string> Folders => Catalog.Folders;
 }
 
@@ -165,7 +167,7 @@ public partial class SettingsViewModel : ObservableObject
     {
         Sections = new ObservableCollection<SettingsSection>
         {
-            new("Game folders", new FoldersSettingsViewModel(catalog)),
+            new("Game folders", new FoldersSettingsViewModel(catalog, settings)),
             new("Appearance", new AppearanceViewModel(settings)),
             new("Video", new VideoSettingsViewModel(settings)),
             new("Audio", new AudioSettingsViewModel(settings)),

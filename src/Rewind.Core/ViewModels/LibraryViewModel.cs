@@ -106,6 +106,12 @@ public partial class LibraryViewModel : ObservableObject
     }
 
     [RelayCommand]
+    private void ShowDetails()
+    {
+        if (SelectedGame is not null) _nav.ShowDetails(SelectedGame);
+    }
+
+    [RelayCommand]
     private void ToggleFavorite()
     {
         if (SelectedGame is null) return;

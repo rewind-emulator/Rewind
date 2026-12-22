@@ -1,0 +1,42 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Rewind.Core.Art;
+using Rewind.Core.Models;
+using Rewind.Core.Services;
+
+namespace Rewind.Core.ViewModels;
+
+/// <summary>A game's own page. Today it shows play time; per-game settings will live here too.</summary>
+public partial class GameDetailViewModel : ObservableObject
+{
+    private readonly INavigator _nav;
+    private readonly ArtService? _art;
+    private readonly IImagePicker? _imagePicker;
+
+    public GameDetailViewModel(GameItem game, INavigator nav, ArtService? art = null, IImagePicker? imagePicker = null)
+    {
+        Game = game;
+        _nav = nav;
+        _art = art;
+        _imagePicker = imagePicker;
+    }
+
+    public GameItem Game { get; }
+    public bool CanChooseCover => _art is not null && _imagePicker is not null;
+
+    [RelayCommand] private void Play() => _nav.Play(Game);
+    [RelayCommand] private void Back() => _nav.ExitGame();
+    [RelayCommand] private void ToggleFavorite() => Game.IsFavorite = !Game.IsFavorite;
+    [RelayCommand] private void ResetCover() => _art?.ResetCover(Game);
+
+    [RelayCommand]
+    private async Task ChangeCoverAsync()
+    {
+        if (_art is null || _imagePicker is null) return;
+        if (await _imagePicker.PickImageAsync() is not { } path) return;
+        try { _art.SetCover(Game, path); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Error = $"Could not use that picture: {e.Message}"; }
+    }
+
+    [ObservableProperty] private string? _error;
+}

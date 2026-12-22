@@ -27,6 +27,9 @@ public partial class AppSettings : ObservableObject
     // Updates
     [ObservableProperty] private bool _checkUpdates = true;
 
+    // Library: asking the databases for pictures tells them which games you have
+    [ObservableProperty] private bool _downloadArt = true;
+
     public static string FilePath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Rewind", "settings.json");
 
@@ -51,7 +54,7 @@ public partial class AppSettings : ObservableObject
     {
         ThemeName = o.ThemeName; LayoutName = o.LayoutName;
         Scaling = o.Scaling; Filter = o.Filter; VSync = o.VSync; ShowFps = o.ShowFps;
-        CheckUpdates = o.CheckUpdates;
+        CheckUpdates = o.CheckUpdates; DownloadArt = o.DownloadArt;
         Volume = o.Volume; Muted = o.Muted; LatencyMs = o.LatencyMs;
     }
 

@@ -6,7 +6,8 @@ using System.Text.RegularExpressions;
 namespace Rewind.Core.Library;
 
 /// <param name="Title">A title read from inside the game, when the format has a reliable one.</param>
-public sealed record Identification(string System, string? Title = null);
+/// <param name="TitleId">Xbox and Xbox 360: the 8 hex digits stored in the game, which pictures are looked up by.</param>
+public sealed record Identification(string System, string? Title = null, string? TitleId = null);
 
 /// <summary>
 /// Says which console a file belongs to. The content wins; the extension decides when it is unique;
@@ -47,8 +48,8 @@ public static class GameIdentifier
             case ".zip": return Zip(path, hint);
             case ".7z": return hint is "Arcade" or "Neo Geo" ? new(hint) : null;
             case ".pbp": return new(hint == "PlayStation" ? "PlayStation" : "PSP");
-            case ".xex": return new("Xbox 360");
-            case ".xbe": return new("Xbox", XboxDisc.XbeTitle(at => ReadAt(path, at, 0x200)));
+            case ".xex": return new("Xbox 360", null, XboxDisc.XexTitleId(ReadAt(path, 0, 0x4000)));
+            case ".xbe": return XboxDisc.XbeIdentity(at => ReadAt(path, at, 0x200));
             case ".ciso": return hint is "Wii" or "GameCube" or "PSP" or "PlayStation 2" ? new(hint) : new("GameCube");
             // These extensions are also used by documents and source code, so ask for proof.
             case ".md": return SegaCartridge(path) ?? (hint == "Genesis" ? new("Genesis") : null);
@@ -213,7 +214,7 @@ public static class GameIdentifier
         };
         if (system is null) return null;
         var title = Encoding.BigEndianUnicode.GetString(head, 0x411, 0x100).Split('\0')[0].Trim();
-        return new(system, title.Length > 0 ? title : null);
+        return new(system, title.Length > 0 ? title : null, BigEndian(head, 0x360).ToString("X8"));
     }
 
     /// <summary>TITLE from a PARAM.SFO (PSP and PS3).</summary>

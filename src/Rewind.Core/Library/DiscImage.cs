@@ -151,11 +151,12 @@ public static class XboxDisc
             var size = BinaryPrimitives.ReadUInt32LittleEndian(descriptor.AsSpan(0x18));
             var table = disc.ReadAt(partition + (long)sector * SectorSize, (int)Math.Min(size, 256 * 1024));
 
-            if (FindEntry(table, "default.xex") is not null) return new("Xbox 360");
+            if (FindEntry(table, "default.xex") is { } xex)
+                return new("Xbox 360", null, XexTitleId(disc.ReadAt(partition + (long)xex.Sector * SectorSize, (int)Math.Min(xex.Size, 0x4000))));
             if (FindEntry(table, "default.xbe") is not { } xbe) return new("Xbox");
 
             var at = partition + (long)xbe.Sector * SectorSize;
-            return new("Xbox", XbeTitle(offset => disc.ReadAt(at + offset, 0x200)));
+            return XbeIdentity(offset => disc.ReadAt(at + offset, 0x200)) ?? new("Xbox");
         }
         return null;
     }
@@ -173,15 +174,37 @@ public static class XboxDisc
     }
 
     /// <summary>The title stored in an XBE certificate.</summary>
-    public static string? XbeTitle(Func<long, byte[]> read)
+    public static string? XbeTitle(Func<long, byte[]> read) => XbeIdentity(read)?.Title;
+
+    /// <summary>The title and the title ID, both from the XBE certificate.</summary>
+    public static Identification? XbeIdentity(Func<long, byte[]> read)
     {
         var header = read(0);
         if (!header.AsSpan(0, 4).SequenceEqual("XBEH"u8)) return null;
         var certificate = (long)BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(0x118))
                         - BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(0x104));
         if (certificate < 0) return null;
-        var title = Encoding.Unicode.GetString(read(certificate), 0x0C, 80).Split('\0')[0].Trim();
-        return title.Length > 0 ? title : null;
+        var data = read(certificate);
+        var title = Encoding.Unicode.GetString(data, 0x0C, 80).Split('\0')[0].Trim();
+        return new("Xbox", title.Length > 0 ? title : null, BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(8)).ToString("X8"));
+    }
+
+    /// <summary>
+    /// The title ID of a game's default.xex. Its header holds a list of (key, value) pairs; the one with key
+    /// 0x00040006 points at the execution info, whose fourth number is the title ID.
+    /// </summary>
+    public static string? XexTitleId(byte[] header)
+    {
+        if (header.Length < 0x18 || !header.AsSpan(0, 4).SequenceEqual("XEX2"u8)) return null;
+        var count = BinaryPrimitives.ReadUInt32BigEndian(header.AsSpan(0x14));
+        for (var i = 0; i < count && 0x18 + i * 8 + 8 <= header.Length; i++)
+        {
+            var key = BinaryPrimitives.ReadUInt32BigEndian(header.AsSpan(0x18 + i * 8));
+            if (key != 0x00040006) continue;
+            var at = BinaryPrimitives.ReadUInt32BigEndian(header.AsSpan(0x18 + i * 8 + 4));
+            return at + 16 <= header.Length ? BinaryPrimitives.ReadUInt32BigEndian(header.AsSpan((int)at + 12)).ToString("X8") : null;
+        }
+        return null;
     }
 
     // A directory table is a binary tree: left(u16) right(u16) sector(u32) size(u32) attributes(u8) length(u8) name.

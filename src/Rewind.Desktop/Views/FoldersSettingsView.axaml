@@ -24,5 +24,17 @@
       <Button Classes="ghost" Content="Rescan" Command="{Binding Catalog.ScanCommand}" />
     </StackPanel>
     <TextBlock Text="{Binding Catalog.StatusText}" Classes="muted small" TextWrapping="Wrap" />
+
+    <TextBlock Text="BOX ART" Classes="label" />
+    <Border Classes="card" Padding="20,10">
+      <Grid ColumnDefinitions="*,Auto" Margin="0,6">
+        <StackPanel>
+          <TextBlock Text="Download box art automatically" />
+          <TextBlock Classes="muted small" TextWrapping="Wrap"
+                     Text="Asks public game databases on GitHub for a picture of each game, by its name or ID. You can always choose your own picture for a game." />
+        </StackPanel>
+        <ToggleSwitch Grid.Column="1" OnContent="" OffContent="" IsChecked="{Binding Settings.DownloadArt}" />
+      </Grid>
+    </Border>
   </StackPanel>
 </UserControl>

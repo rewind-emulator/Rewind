@@ -6,5 +6,7 @@ namespace Rewind.Core.Services;
 public interface INavigator
 {
     void Play(GameItem game);
+    /// <summary>Opens the game's own page: its picture, play time and, later, its settings.</summary>
+    void ShowDetails(GameItem game);
     void ExitGame();
 }

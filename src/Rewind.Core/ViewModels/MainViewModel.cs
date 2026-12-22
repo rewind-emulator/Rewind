@@ -1,6 +1,7 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Rewind.Core.Art;
 using Rewind.Core.Emulation;
 using Rewind.Core.Models;
 using Rewind.Core.Services;
@@ -27,14 +28,20 @@ public partial class MainViewModel : ObservableObject, INavigator
     private readonly Func<int, double, IAudioOutput>? _createAudio;
     private readonly IPlatformServices _platform;
     private readonly SyncService _sync;
+    private readonly IImagePicker? _imagePicker;
 
-    public MainViewModel(AppSettings settings, IPlatformServices platform, Func<int, double, IAudioOutput>? createAudio = null, IFolderPicker? folderPicker = null)
+    public MainViewModel(AppSettings settings, IPlatformServices platform, Func<int, double, IAudioOutput>? createAudio = null, IFolderPicker? folderPicker = null,
+        IImagePicker? imagePicker = null)
     {
         _createAudio = createAudio;
         _platform = platform;
+        _imagePicker = imagePicker;
         Updates = new UpdatesViewModel(settings, new Downloads(), platform);
         Settings = settings;
         _catalog = new GameCatalog(folderPicker);
+        Art = new ArtService(new ArtStore(), settings);
+        _catalog.Changed += () => Art.Attach(_catalog.Games);
+        Art.Attach(_catalog.Games);
         var account = platform.Cloud;
         _sync = new SyncService(() => account is { IsSignedIn: true } ? account.Store : null);
         CloudSync = new CloudSyncViewModel(_sync, _catalog, account);
@@ -60,6 +67,7 @@ public partial class MainViewModel : ObservableObject, INavigator
     public AppSettings Settings { get; }
     public UpdatesViewModel Updates { get; }
     public CloudSyncViewModel CloudSync { get; }
+    public ArtService Art { get; }
     public ObservableCollection<NavItem> NavItems { get; }
 
     [ObservableProperty, NotifyPropertyChangedFor(nameof(IsPlaying))] private object? _currentPage;
@@ -85,6 +93,8 @@ public partial class MainViewModel : ObservableObject, INavigator
         _catalog.MarkPlayed(game);
         CurrentPage = new PlayerViewModel(game, this, _bindings, Settings, _createAudio, Updates, _platform.Gamepads, _sync);
     }
+
+    public void ShowDetails(GameItem game) => CurrentPage = new GameDetailViewModel(game, this, Art, _imagePicker);
 
     public void ExitGame() => Navigate(_activeNav);
 
