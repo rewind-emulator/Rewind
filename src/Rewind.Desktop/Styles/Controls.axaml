@@ -172,6 +172,13 @@
   <Style Selector="Border.cover.tile">
     <Setter Property="Width" Value="172" />
     <Setter Property="Height" Value="230" />
+    <Setter Property="Transitions">
+      <Transitions>
+        <DoubleTransition Property="Width" Duration="0:0:0.12" />
+        <DoubleTransition Property="Height" Duration="0:0:0.12" />
+        <ThicknessTransition Property="Margin" Duration="0:0:0.12" />
+      </Transitions>
+    </Setter>
   </Style>
   <Style Selector="Button.plain:pointerover, Button.plain:focus-visible">
     <Setter Property="ZIndex" Value="5" />
