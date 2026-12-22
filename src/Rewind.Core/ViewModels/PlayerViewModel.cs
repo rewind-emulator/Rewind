@@ -100,6 +100,8 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
         {
             Download = _updates.ItemFor(component);
             ScreenMessage = $"{component.Name} is needed to play {Game.System} games.";
+            // A core is small: fetch it now and start the game, no extra click. A whole emulator waits for the button.
+            if (component is CoreComponent) _ = DownloadAndPlayAsync();
             return;
         }
         if (component is ExternalEmulator emulator)
