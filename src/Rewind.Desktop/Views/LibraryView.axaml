@@ -31,20 +31,19 @@
                   IsVisible="{Binding HasNoFolders}" Command="{Binding Catalog.AddFolderCommand}" />
         </StackPanel>
         <ScrollViewer>
-          <ItemsControl ItemsSource="{Binding Games}">
+          <ItemsControl ItemsSource="{Binding Games}" Margin="10,28,0,0" ClipToBounds="False">
             <ItemsControl.ItemsPanel>
-              <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+              <ItemsPanelTemplate><WrapPanel ClipToBounds="False" /></ItemsPanelTemplate>
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate>
                 <Button Classes="plain" Width="172" Margin="0,0,18,20" ToolTip.Tip="{Binding Title}"
                         Command="{Binding $parent[ItemsControl].DataContext.SelectCommand}"
                         CommandParameter="{Binding}">
-                  <Border Classes="cover" Classes.selected="{Binding IsSelected}" Classes.art="{Binding HasCover}"
-                          Width="172" Height="230" Background="{Binding CoverColor}">
+                  <Border Classes="cover tile" Classes.selected="{Binding IsSelected}" Classes.art="{Binding HasCover}"
+                          Background="{Binding CoverColor}">
                     <Grid>
-                      <Image Source="{Binding CoverPath, Converter={x:Static app:PathToBitmapConverter.Instance}, ConverterParameter=400}"
-                             Stretch="Uniform" IsVisible="{Binding HasCover}" />
+                      <Border CornerRadius="{DynamicResource CardRadius}" IsVisible="{Binding HasCover}"><Border.Background><ImageBrush Stretch="Uniform" Source="{Binding CoverPath, Converter={x:Static app:PathToBitmapConverter.Instance}, ConverterParameter=400}" /></Border.Background></Border>
                       <Image Source="{Binding System, Converter={x:Static app:SystemIconConverter.Instance}}" Width="90" Height="90" Opacity="0.45" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasCover}" />
                       <Border Classes="scrim" IsVisible="{Binding !HasCover}" />
                       <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="10" IsVisible="{Binding HasSyncBadge}"
@@ -79,8 +78,7 @@
       <StackPanel Spacing="12" Margin="22">
         <Border Classes="cover" Classes.art="{Binding HasCover}" Height="250" Background="{Binding CoverColor}">
           <Grid>
-            <Image Source="{Binding CoverPath, Converter={x:Static app:PathToBitmapConverter.Instance}, ConverterParameter=700}"
-                   Stretch="Uniform" IsVisible="{Binding HasCover}" />
+            <Border CornerRadius="{DynamicResource CardRadius}" IsVisible="{Binding HasCover}"><Border.Background><ImageBrush Stretch="Uniform" Source="{Binding CoverPath, Converter={x:Static app:PathToBitmapConverter.Instance}, ConverterParameter=700}" /></Border.Background></Border>
             <Image Source="{Binding System, Converter={x:Static app:SystemIconConverter.Instance}}" Width="140" Height="140" Opacity="0.45" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasCover}" />
             <Border Classes="scrim" IsVisible="{Binding !HasCover}" />
           </Grid>

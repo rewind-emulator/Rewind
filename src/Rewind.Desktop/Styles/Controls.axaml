@@ -81,6 +81,13 @@
   <Style Selector="Button.plain:pointerover /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="Transparent" />
   </Style>
+  <!-- A card may grow past its button without being cut at the button's edge. -->
+  <Style Selector="Button.plain">
+    <Setter Property="ClipToBounds" Value="False" />
+  </Style>
+  <Style Selector="Button.plain /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="ClipToBounds" Value="False" />
+  </Style>
   <Style Selector="Button.plain:pressed /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="Transparent" />
   </Style>
@@ -151,8 +158,19 @@
   <Style Selector="Border.cover.art">
     <Setter Property="Background" Value="{DynamicResource CardBrush}" />
   </Style>
-  <Style Selector="Button.plain:pointerover Border.cover, Button.plain:focus-visible Border.cover">
-    <Setter Property="RenderTransform" Value="scale(1.07)" />
+  <!-- A library card steps forward by really growing (a scale transform loses the rounded corners of the clipped
+       cover), so it grows from its middle: bigger size, negative margin, and above its neighbours. -->
+  <Style Selector="Border.cover.tile">
+    <Setter Property="Width" Value="172" />
+    <Setter Property="Height" Value="230" />
+  </Style>
+  <Style Selector="Button.plain:pointerover, Button.plain:focus-visible">
+    <Setter Property="ZIndex" Value="5" />
+  </Style>
+  <Style Selector="Button.plain:pointerover Border.cover.tile, Button.plain:focus-visible Border.cover.tile">
+    <Setter Property="Width" Value="186" />
+    <Setter Property="Height" Value="249" />
+    <Setter Property="Margin" Value="-7,-9.5" />
   </Style>
   <!-- A card button has no ring of its own; its cover steps forward instead. -->
   <Style Selector="Button.plain:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
