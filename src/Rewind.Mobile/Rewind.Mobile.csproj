@@ -19,6 +19,9 @@
   <ItemGroup>
     <MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#5B8CFF" />
     <MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#14161C" BaseSize="128,128" />
+    <MauiImage Include="Resources\Images\*.svg" BaseSize="24,24" />
+    <!-- The console pictures of the desktop app. Raw assets, because some names start with a digit. -->
+    <MauiAsset Include="..\Rewind.Desktop\Assets\Systems\*.png" LogicalName="Systems/%(Filename)%(Extension)" />
     <MauiFont Include="Resources\Fonts\*" />
   </ItemGroup>
 
