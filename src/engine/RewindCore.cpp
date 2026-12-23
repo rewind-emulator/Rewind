@@ -59,7 +59,11 @@ public:
     }
 
     bool getPreferredHwRender(unsigned* preferred) override {
+#ifdef __ANDROID__
+        *preferred = RETRO_HW_CONTEXT_OPENGLES3;
+#else
         *preferred = RETRO_HW_CONTEXT_OPENGL_CORE;
+#endif
         return true;
     }
 

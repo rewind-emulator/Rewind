@@ -6,7 +6,7 @@ $root = Split-Path $PSScriptRoot
 $clang = "$Ndk\toolchains\llvm\prebuilt\windows-x86_64\bin\clang++.exe"
 if (-not (Test-Path $clang)) { throw "No NDK at $Ndk (pass -Ndk or set ANDROID_NDK_HOME)." }
 
-$sources = "src\engine\RewindCore.cpp", "src\engine\HwRender.cpp",
+$sources = "src\engine\RewindCore.cpp", "src\engine\HwRender.cpp", "src\engine\HwRenderAndroid.cpp",
     "third-party\lrcpp\src\Components.cpp", "third-party\lrcpp\src\CoreFsm.cpp", "third-party\lrcpp\src\Frontend.cpp" |
     ForEach-Object { "$root\$_" }
 
@@ -16,7 +16,7 @@ foreach ($abi in @{ Name = 'arm64-v8a'; Target = 'aarch64-linux-android24' }, @{
     # 16 KB pages: required by Android 15 and Google Play.
     & $clang "--target=$($abi.Target)" -std=c++17 -O2 -fPIC -shared -fvisibility=hidden -static-libstdc++ `
         "-Wl,-z,max-page-size=16384" "-I$root\third-party\lrcpp\include" "-I$root\src\engine" `
-        $sources -o "$out\libRewindCore.so" -ldl -llog
+        $sources -o "$out\libRewindCore.so" -ldl -llog -lEGL -lGLESv3
     if ($LASTEXITCODE -ne 0) { throw "Build failed for $($abi.Name)." }
     "Built $out\libRewindCore.so"
 }

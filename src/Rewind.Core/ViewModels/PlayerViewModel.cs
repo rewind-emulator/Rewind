@@ -21,7 +21,7 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
     private readonly SyncService? _sync;
 
     private static readonly HashSet<string> StickSystems = new()
-        { "Nintendo 64", "GameCube", "Wii", "PlayStation", "PlayStation 2", "PSP", "Dreamcast", "Saturn" };
+        { "Nintendo 64", "GameCube", "Wii", "PlayStation", "PlayStation 2", "PSP", "Dreamcast", "Saturn", "PlayStation 3", "Xbox", "Xbox 360" };
     private bool _closed;
     private readonly Func<int, double, IAudioOutput>? _createAudio;
 

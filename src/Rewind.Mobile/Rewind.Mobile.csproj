@@ -36,4 +36,14 @@
     <AndroidNativeLibrary Include="..\..\build\android\x86_64\libRewindCore.so" Abi="x86_64" />
   </ItemGroup>
 
+  <!-- libretro cores, shipped inside the app: stores do not allow downloading code afterwards.
+       Put lib<name>_libretro_android.so files here; whatever is present can be played. -->
+  <ItemGroup>
+    <AndroidNativeLibrary Include="..\..\build\android-cores\arm64-v8a\*.so" Abi="arm64-v8a" />
+    <AndroidNativeLibrary Include="..\..\build\android-cores\x86_64\*.so" Abi="x86_64" />
+    <!-- .NET loads every native library at start-up unless told not to. A core is only for the engine to open,
+         and some (ARMSX2) crash the app when loaded that way. -->
+    <AndroidNativeLibraryNoJniPreload Include="..\..\build\android-cores\*\*.so" />
+  </ItemGroup>
+
 </Project>

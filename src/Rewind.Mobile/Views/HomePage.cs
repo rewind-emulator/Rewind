@@ -25,12 +25,14 @@ public sealed class HomePage : ContentPage
             Header = new VerticalStackLayout { Children = { _recentRow, _favoriteRow, new Label { Text = "All games", Style = Section } } },
             EmptyView = new Label
             {
-                Text = $"Put games in:\n{GamesFolder.Path}", Padding = 24, FontSize = 13,
+                Text = $"No games yet. Add some in Settings, or copy them to:\n{GamesFolder.Path}", Padding = 24, FontSize = 13,
                 TextColor = Color.FromArgb("#8A91A5"), HorizontalTextAlignment = TextAlignment.Center,
             },
             Margin = new Thickness(8, 0),
         };
         Content = new Grid { Children = { _list, _sheet } };
+        // Coming back from a game does not make the page "appear" again.
+        Player.GameLauncher.Closed += Reload;
     }
 
     private static Style Section => (Style)Application.Current!.Resources["Section"];

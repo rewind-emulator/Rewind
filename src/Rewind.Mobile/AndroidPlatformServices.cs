@@ -2,15 +2,17 @@ using Rewind.Core.Input;
 using Rewind.Core.Services;
 using Rewind.Core.Sync;
 using Rewind.Core.Updates;
+using Rewind.Mobile.Player;
 
 namespace Rewind.Mobile;
 
-/// <summary>What a phone can do. No cores yet, so every game is listed until there are some to hide them by.</summary>
+/// <summary>What a phone can do. Games whose core is not in the app are still listed.</summary>
 public sealed class AndroidPlatformServices : IPlatformServices
 {
-    public IReadOnlyList<Component> Components => Array.Empty<Component>();
+    public AndroidGamepads Pads { get; } = new();
+    public IReadOnlyList<Component> Components { get; } = BundledCore.Present();
     public IAppUpdates? AppUpdates => null; // the store updates the app
-    public IGamepads? Gamepads => null;
+    public IGamepads? Gamepads => Pads;
     public ICloudAccount? Cloud => null;
     public bool ShowsUnplayableGames => true;
 }

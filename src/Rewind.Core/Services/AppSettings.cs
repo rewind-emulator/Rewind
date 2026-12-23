@@ -24,6 +24,11 @@ public partial class AppSettings : ObservableObject
     [ObservableProperty] private bool _muted;
     [ObservableProperty] private double _latencyMs = 64;
 
+    // On-screen controller (phones)
+    [ObservableProperty] private double _touchScale = 1;
+    [ObservableProperty] private double _touchOpacity = 0.6;
+    [ObservableProperty] private bool _touchHaptics = true;
+
     // Standalone emulators (Xbox, Xbox 360): inside Rewind's window, or in their own
     [ObservableProperty] private bool _playInsideWindow; // experimental: off unless asked for
 
@@ -62,6 +67,7 @@ public partial class AppSettings : ObservableObject
         Scaling = o.Scaling; Filter = o.Filter; VSync = o.VSync; ShowFps = o.ShowFps;
         CheckUpdates = o.CheckUpdates; DownloadArt = o.DownloadArt; BigPictureMode = o.BigPictureMode;
         PlayInsideWindow = o.PlayInsideWindow;
+        TouchScale = o.TouchScale; TouchOpacity = o.TouchOpacity; TouchHaptics = o.TouchHaptics;
         Volume = o.Volume; Muted = o.Muted; LatencyMs = o.LatencyMs;
     }
 

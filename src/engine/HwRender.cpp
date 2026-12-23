@@ -220,7 +220,7 @@ bool HwRender::read(unsigned width, unsigned height, std::vector<uint8_t>& pixel
     return true;
 }
 
-#else // Linux and macOS will get their own context later.
+#elif !defined(__ANDROID__) // HwRenderAndroid.cpp; Linux and macOS come later.
 
 bool HwRender::create(retro_hw_render_callback const&) { return false; }
 bool HwRender::resize(unsigned, unsigned) { return false; }

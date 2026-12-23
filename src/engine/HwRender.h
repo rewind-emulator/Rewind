@@ -1,7 +1,7 @@
 // OpenGL for cores that draw with the GPU. The context is our own and invisible: the core renders into
 // an offscreen framebuffer and we copy the picture back to memory, so the UI shows it like any other frame.
 //
-// Windows only for now (WGL). Everything runs on the emulation thread.
+// WGL on Windows (HwRender.cpp), EGL on Android (HwRenderAndroid.cpp). Everything runs on the emulation thread.
 #pragma once
 
 #include <lrcpp/libretro.h>
