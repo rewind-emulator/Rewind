@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Platform;
 using Avalonia.Threading;
@@ -13,9 +14,10 @@ namespace Rewind.Desktop;
 /// </summary>
 public sealed class ProcessWindowHost : NativeControlHost
 {
-    private IntPtr _host, _game, _originalStyle;
-    private int _pid, _waited;
+    private IntPtr _host, _game, _originalStyle, _originalExStyle;
+    private int _pid, _waited, _ticks;
     private DispatcherTimer? _timer;
+    private bool _emulatorFullScreen;
 
     private const int IdleMilliseconds = 3000;
     private Point _lastCursor;
@@ -26,6 +28,11 @@ public sealed class ProcessWindowHost : NativeControlHost
     public event Action<bool>? IdleChanged;
     /// <summary>The program ended, by itself or because it was asked to.</summary>
     public event Action? Exited;
+    /// <summary>
+    /// The emulator went into (true) or out of its own full screen. It cannot do that as a child of our window,
+    /// so ours has to do it for the picture to grow.
+    /// </summary>
+    public event Action<bool>? FullScreenRequested;
 
     /// <summary>Starts looking for the window of this process; it takes a moment to appear.</summary>
     public void Attach(int pid)
@@ -34,7 +41,8 @@ public sealed class ProcessWindowHost : NativeControlHost
         _pid = pid;
         _game = IntPtr.Zero;
         _waited = 0;
-        _timer ??= new DispatcherTimer(TimeSpan.FromMilliseconds(60), DispatcherPriority.Background, (_, _) => Tick());
+        _emulatorFullScreen = false;
+        _timer ??= new DispatcherTimer(TimeSpan.FromMilliseconds(16), DispatcherPriority.Render, (_, _) => Tick());
         _timer.Start();
     }
 
@@ -50,7 +58,8 @@ public sealed class ProcessWindowHost : NativeControlHost
         {
             SetParent(_game, IntPtr.Zero);
             SetWindowLongPtr(_game, -16, _originalStyle);
-            MoveWindow(_game, 100, 100, 1280, 720, true);
+            SetWindowLongPtr(_game, -20, _originalExStyle);
+            SetWindowPos(_game, IntPtr.Zero, 100, 100, 1280, 720, NoZOrder | NoActivate | FrameChanged);
         }
         _game = IntPtr.Zero;
         _pid = 0;
@@ -86,24 +95,53 @@ public sealed class ProcessWindowHost : NativeControlHost
     {
         if (_pid == 0 || _host == IntPtr.Zero) return;
 
-        try
-        {
-            using var process = Process.GetProcessById(_pid);
-            if (process.HasExited) { Ended(); return; }
-            if (_game == IntPtr.Zero)
-            {
-                // Give up after about 25 seconds: the window stays separate then.
-                if (++_waited > 400) return;
-                process.Refresh();
-                if (process.MainWindowHandle == IntPtr.Zero || !IsWindowVisible(process.MainWindowHandle)) return;
-                _game = process.MainWindowHandle;
-                Adopt();
-            }
-        }
-        catch (ArgumentException) { Ended(); return; }
+        // The program closed its window, or made a new one (a change of video mode): look for it again.
+        if (_game != IntPtr.Zero && !IsWindow(_game)) { _game = IntPtr.Zero; _waited = 0; }
 
-        if (_game == IntPtr.Zero || !GetClientRect(_host, out var rect)) return;
-        MoveWindow(_game, 0, 0, rect.Right, rect.Bottom, true);
+        // Asking about the process is not needed every frame, a few times a second is enough.
+        if (++_ticks % 8 == 0 && HasExited()) { Ended(); return; }
+
+        if (_game == IntPtr.Zero)
+        {
+            // Give up after about 25 seconds: the window stays separate then.
+            if (++_waited > 1600 || _waited % 6 != 1) return;
+            _game = FindGameWindow();
+            if (_game == IntPtr.Zero) return;
+            _originalStyle = GetWindowLongPtr(_game, -16);
+            _originalExStyle = GetWindowLongPtr(_game, -20);
+            Embed();
+        }
+        else
+        {
+            var framed = GetParent(_game) != _host || NeedsEmbedding(GetWindowLongPtr(_game, -16).ToInt64());
+            // Full screen: the emulator sizes its window to the whole monitor. Leaving it: it puts its frame back.
+            if (!_emulatorFullScreen && CoversMonitor(_game) && !CoversMonitor(_host))
+            {
+                _emulatorFullScreen = true;
+                FullScreenRequested?.Invoke(true);
+            }
+            else if (_emulatorFullScreen && framed)
+            {
+                _emulatorFullScreen = false;
+                FullScreenRequested?.Invoke(false);
+            }
+            // Xenia also gives its window the frame back after starting.
+            if (framed) Embed();
+        }
+
+        // Our child window follows the layout at once (it can lag behind when made smaller), and the game follows it.
+        var scale = (VisualRoot as TopLevel)?.RenderScaling ?? 1.0;
+        var width = Math.Max(1, (int)Math.Round(Bounds.Width * scale));
+        var height = Math.Max(1, (int)Math.Round(Bounds.Height * scale));
+        if (Bounds.Width > 1 && GetWindowRect(_host, out var hostRect)
+            && (hostRect.Right - hostRect.Left != width || hostRect.Bottom - hostRect.Top != height))
+            SetWindowPos(_host, IntPtr.Zero, 0, 0, width, height, NoZOrder | NoActivate | NoMove);
+
+        // Only touched when its place or size is wrong: moving it every tick makes it flicker and makes the
+        // video output rebuild itself over and over.
+        if (GetWindowRect(_host, out var want) && GetWindowRect(_game, out var have)
+            && (want.Left != have.Left || want.Top != have.Top || want.Right != have.Right || want.Bottom != have.Bottom))
+            SetWindowPos(_game, IntPtr.Zero, 0, 0, want.Right - want.Left, want.Bottom - want.Top, NoZOrder | NoActivate);
 
         // A click on another program's window does not always give it the keyboard, so it gets it while the
         // pointer is over it.
@@ -117,16 +155,73 @@ public sealed class ProcessWindowHost : NativeControlHost
         WatchMouse();
     }
 
-    private void Adopt()
+    private static bool CoversMonitor(IntPtr window)
     {
-        _originalStyle = GetWindowLongPtr(_game, -16);
-        var style = _originalStyle.ToInt64();
-        // caption, size box, minimize, maximize, iconic, popup
-        style &= ~(0x00C00000L | 0x00040000L | 0x00020000L | 0x00010000L | 0x20000000L | 0x80000000L);
-        style |= 0x40000000L; // WS_CHILD
-        SetWindowLongPtr(_game, -16, new IntPtr(style));
+        var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
+        return GetWindowRect(window, out var r) && GetMonitorInfo(MonitorFromWindow(window, 2), ref info) // 2: nearest
+               && r.Right - r.Left >= info.Monitor.Right - info.Monitor.Left
+               && r.Bottom - r.Top >= info.Monitor.Bottom - info.Monitor.Top;
+    }
+
+    private bool HasExited()
+    {
+        try
+        {
+            using var process = Process.GetProcessById(_pid);
+            return process.HasExited;
+        }
+        catch (ArgumentException) { return true; }
+    }
+
+    // The biggest visible window of the process that has no owner. Process.MainWindowHandle can name a helper one.
+    private IntPtr FindGameWindow()
+    {
+        var best = IntPtr.Zero;
+        long bestArea = 0;
+        EnumWindows((window, _) =>
+        {
+            GetWindowThreadProcessId(window, out var owner);
+            if (owner != (uint)_pid || !IsWindowVisible(window) || GetWindow(window, 4) != IntPtr.Zero) return true; // 4: owner
+            if (GetWindowRect(window, out var r) && (long)(r.Right - r.Left) * (r.Bottom - r.Top) is var area && area > bestArea)
+                (best, bestArea) = (window, area);
+            return true;
+        }, IntPtr.Zero);
+        return best;
+    }
+
+    // caption, size box, system menu, popup
+    private const long FrameStyle = 0x00C00000L | 0x00040000L | 0x00080000L | 0x80000000L;
+    private const long ChildStyle = 0x40000000L;
+    private const uint NoMove = 0x0002, NoZOrder = 0x0004, NoActivate = 0x0010, FrameChanged = 0x0020, ShowIt = 0x0040;
+
+    private static bool NeedsEmbedding(long style) => (style & ChildStyle) == 0 || (style & FrameStyle) != 0;
+
+    // Makes the window a bare child of ours: no title bar, border, menu or taskbar button.
+    private void Embed()
+    {
         SetParent(_game, _host);
-        ShowWindow(_game, 5);
+
+        var style = GetWindowLongPtr(_game, -16).ToInt64();
+        style &= ~(FrameStyle | 0x00020000L | 0x00010000L | 0x20000000L); // and minimize, maximize, iconic
+        style |= ChildStyle | 0x10000000L | 0x04000000L;                  // child, visible, clip siblings
+        SetWindowLongPtr(_game, -16, new IntPtr(style));
+
+        // taskbar button, edges, dialog frame, always on top
+        var extra = GetWindowLongPtr(_game, -20).ToInt64() & ~(0x00040000L | 0x00000100L | 0x00000200L | 0x00000001L | 0x00020000L | 0x00000008L);
+        SetWindowLongPtr(_game, -20, new IntPtr(extra));
+
+        // Without FrameChanged the old frame stays until the window is next changed.
+        if (GetWindowRect(_host, out var area))
+            SetWindowPos(_game, IntPtr.Zero, 0, 0, area.Right - area.Left, area.Bottom - area.Top, NoZOrder | NoActivate | FrameChanged | ShowIt);
+    }
+
+    /// <summary>Where the game is on the screen, in pixels.</summary>
+    public bool TryGetScreenRect(out PixelRect rect)
+    {
+        rect = default;
+        if (_game == IntPtr.Zero || !GetWindowRect(_host, out var r)) return false;
+        rect = new PixelRect(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top);
+        return true;
     }
 
     private void Ended()
@@ -169,6 +264,9 @@ public sealed class ProcessWindowHost : NativeControlHost
     [StructLayout(LayoutKind.Sequential)] private struct Point { public int X, Y; }
     [StructLayout(LayoutKind.Sequential)] private struct Rect { public int Left, Top, Right, Bottom; }
 
+    [StructLayout(LayoutKind.Sequential)] private struct MonitorInfo { public int Size; public Rect Monitor, Work; public int Flags; }
+    [DllImport("user32.dll")] private static extern IntPtr MonitorFromWindow(IntPtr hwnd, int flags);
+    [DllImport("user32.dll", EntryPoint = "GetMonitorInfoW")] private static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);
     [DllImport("user32.dll")] private static extern bool GetCursorPos(out Point point);
     [DllImport("user32.dll")] private static extern int ShowCursor(bool show);
     [DllImport("user32.dll")] private static extern IntPtr WindowFromPoint(Point point);
@@ -183,9 +281,14 @@ public sealed class ProcessWindowHost : NativeControlHost
     [DllImport("user32.dll")] private static extern IntPtr SetParent(IntPtr child, IntPtr parent);
     [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] private static extern IntPtr GetWindowLongPtr(IntPtr hwnd, int index);
     [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] private static extern IntPtr SetWindowLongPtr(IntPtr hwnd, int index, IntPtr value);
-    [DllImport("user32.dll")] private static extern bool MoveWindow(IntPtr hwnd, int x, int y, int w, int h, bool repaint);
-    [DllImport("user32.dll")] private static extern bool GetClientRect(IntPtr hwnd, out Rect rect);
-    [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr hwnd, int command);
+    [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int w, int h, uint flags);
+    [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr hwnd, out Rect rect);
+    private delegate bool EnumWindowsProc(IntPtr hwnd, IntPtr param);
+    [DllImport("user32.dll")] private static extern bool EnumWindows(EnumWindowsProc callback, IntPtr param);
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint processId);
+    [DllImport("user32.dll")] private static extern IntPtr GetWindow(IntPtr hwnd, uint command);
+    [DllImport("user32.dll")] private static extern IntPtr GetParent(IntPtr hwnd);
+    [DllImport("user32.dll")] private static extern bool IsWindow(IntPtr hwnd);
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr hwnd);
     [DllImport("user32.dll")] private static extern IntPtr SetFocus(IntPtr hwnd);
     [DllImport("user32.dll")] private static extern bool PostMessage(IntPtr hwnd, int message, IntPtr w, IntPtr l);

@@ -308,7 +308,11 @@ extern "C" {
 // __declspec(dllexport) is the Windows way of saying "make this function
 // visible from outside this .dll" - without it, the function would be
 // compiled in but hidden, and C# could not see it at all.
+#ifdef _WIN32
 #define REWIND_API __declspec(dllexport)
+#else // Android and the rest: the same thing in GCC/Clang's words
+#define REWIND_API __attribute__((visibility("default")))
+#endif
 
 // Creates one "game session" and returns an opaque handle (just a raw
 // address) to it. The caller (C#) doesn't know or care what's behind that

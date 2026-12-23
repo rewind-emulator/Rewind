@@ -46,7 +46,7 @@ public abstract class CoreComponent : Component
 public abstract class ExternalEmulator : Component
 {
     /// <summary>Starts the game and returns what to tell the user.</summary>
-    public abstract string Launch(string gamePath);
+    public abstract string Launch(string gamePath, bool inWindow);
     /// <summary>The process of the game that is running now, so its window can be shown inside Rewind.</summary>
     public virtual int? RunningProcessId => null;
 }

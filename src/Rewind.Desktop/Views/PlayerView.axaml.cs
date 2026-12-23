@@ -17,6 +17,7 @@ public partial class PlayerView : UserControl
 {
     private PlayerViewModel? _vm;
     private ProcessWindowHost? _host;
+    private GameBarWindow? _gameBar;
     private TopLevel? _window;
     private WriteableBitmap? _bitmap;
     private int _framePending;
@@ -26,7 +27,6 @@ public partial class PlayerView : UserControl
     public PlayerView()
     {
         InitializeComponent();
-        CloseGame.Click += (_, _) => _host?.RequestClose();
         _idle.Tick += (_, _) =>
         {
             // Still for a few seconds: the bar and the mouse pointer get out of the picture's way.
@@ -79,6 +79,10 @@ public partial class PlayerView : UserControl
     {
         // Leaving the game closes the emulator; only swapping the shell gives its window back for a moment.
         if (_vm?.IsClosed == true) _host?.RequestClose();
+        if (_window is Window window) window.Closing -= OnWindowClosing;
+        if (_vm?.IsClosed == true) SetFullScreen(false);
+        _gameBar?.End();
+        _gameBar = null;
         _host?.Release();
         _window?.RemoveHandler(KeyDownEvent, OnGameKeyDown);
         _window?.RemoveHandler(KeyUpEvent, OnGameKeyUp);
@@ -90,6 +94,32 @@ public partial class PlayerView : UserControl
         base.OnDetachedFromVisualTree(e);
     }
 
+    private WindowState? _stateBeforeFullScreen;
+
+    private void ToggleFullScreen() => SetFullScreen((_window as Window)?.WindowState != WindowState.FullScreen);
+
+    private void SetFullScreen(bool full)
+    {
+        if (_window is not Window window) return;
+        if (full && window.WindowState != WindowState.FullScreen)
+        {
+            _stateBeforeFullScreen = window.WindowState;
+            window.WindowState = WindowState.FullScreen;
+        }
+        else if (!full && _stateBeforeFullScreen is { } before)
+        {
+            window.WindowState = before;
+            _stateBeforeFullScreen = null;
+        }
+    }
+
+    // Closing Rewind closes the game too. Without this the emulator goes on running with no window to reach it by.
+    private void OnWindowClosing(object? sender, WindowClosingEventArgs e)
+    {
+        _host?.RequestClose();
+        _host?.Release();
+    }
+
     private void AttachEmulator()
     {
         // After the layout pass, so the window it goes into exists.
@@ -98,11 +128,15 @@ public partial class PlayerView : UserControl
         if (_host is null)
         {
             _host = new ProcessWindowHost();
-            _host.IdleChanged += idle => HostBar.IsVisible = !idle;
+            _host.IdleChanged += idle => { if (_gameBar is not null) _gameBar.Wanted = !idle; };
             _host.Exited += () => _vm?.BackCommand.Execute(null);
+            _host.FullScreenRequested += SetFullScreen;
             HostSlot.Child = _host;
+            if (TopLevel.GetTopLevel(this) is Window window) window.Closing += OnWindowClosing;
         }
         var host = _host;
+        if (_gameBar is null && TopLevel.GetTopLevel(this) is Window owner)
+            _gameBar = new GameBarWindow(owner, host, _vm.Title, ToggleFullScreen, host.RequestClose);
         Dispatcher.UIThread.Post(() => host.Attach(pid), DispatcherPriority.Loaded);
     }
 

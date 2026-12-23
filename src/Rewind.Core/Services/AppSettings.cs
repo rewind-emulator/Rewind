@@ -25,7 +25,7 @@ public partial class AppSettings : ObservableObject
     [ObservableProperty] private double _latencyMs = 64;
 
     // Standalone emulators (Xbox, Xbox 360): inside Rewind's window, or in their own
-    [ObservableProperty] private bool _emulatorsInWindow = true;
+    [ObservableProperty] private bool _playInsideWindow; // experimental: off unless asked for
 
     // Updates
     [ObservableProperty] private bool _checkUpdates = true;
@@ -61,7 +61,7 @@ public partial class AppSettings : ObservableObject
         ThemeName = o.ThemeName; LayoutName = o.LayoutName;
         Scaling = o.Scaling; Filter = o.Filter; VSync = o.VSync; ShowFps = o.ShowFps;
         CheckUpdates = o.CheckUpdates; DownloadArt = o.DownloadArt; BigPictureMode = o.BigPictureMode;
-        EmulatorsInWindow = o.EmulatorsInWindow;
+        PlayInsideWindow = o.PlayInsideWindow;
         Volume = o.Volume; Muted = o.Muted; LatencyMs = o.LatencyMs;
     }
 

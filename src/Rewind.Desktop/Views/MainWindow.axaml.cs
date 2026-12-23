@@ -36,7 +36,11 @@ public partial class MainWindow : Window
         base.OnKeyDown(e);
         // F11 goes in and out of Big Picture.
         if (e.Key != Key.F11 || _vm is null) return;
-        _vm.ToggleBigPicture();
+        // With a game shown inside, F11 only makes it bigger: swapping the shell would pull its window out.
+        if (_vm.CurrentPage is Rewind.Core.ViewModels.PlayerViewModel { IsEmbedded: true })
+            WindowState = WindowState == WindowState.FullScreen ? WindowState.Normal : WindowState.FullScreen;
+        else
+            _vm.ToggleBigPicture();
         e.Handled = true;
     }
 

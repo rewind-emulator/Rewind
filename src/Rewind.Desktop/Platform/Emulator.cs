@@ -15,7 +15,8 @@ public sealed class Emulator : ExternalEmulator
     public required string Executable { get; init; }
     /// <summary>An empty file with this name next to the program keeps its settings in that folder.</summary>
     public required string PortableMarker { get; init; }
-    public required Func<string, string[]> Arguments { get; init; }
+    /// <summary>The command line for a game. The flag says it will be shown inside our window: it must then not ask for full screen.</summary>
+    public required Func<string, bool, string[]> Arguments { get; init; }
     /// <summary>Anything the program needs before it can start without asking questions. Runs before every launch with the
     /// program folder, and returns extra arguments.</summary>
     public Func<string, string[]>? Prepare { get; init; }
@@ -63,13 +64,13 @@ public sealed class Emulator : ExternalEmulator
         finally { Directory.Delete(temp, true); }
     }
 
-    public override string Launch(string gamePath)
+    public override string Launch(string gamePath, bool inWindow)
     {
         if (Refuse?.Invoke(gamePath) is { } reason) return reason;
         if (_running is { HasExited: false }) throw new InvalidOperationException("A game is already running. Close it first.");
         var extra = Prepare?.Invoke(Folder) ?? Array.Empty<string>();
         var start = new ProcessStartInfo(ExecutablePath) { WorkingDirectory = Folder, UseShellExecute = false };
-        foreach (var argument in Arguments(gamePath).Concat(extra)) start.ArgumentList.Add(argument);
+        foreach (var argument in Arguments(gamePath, inWindow).Concat(extra)) start.ArgumentList.Add(argument);
         _running = Process.Start(start);
         return $"Running in {Name}. It has its own window and settings.";
     }

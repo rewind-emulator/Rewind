@@ -45,7 +45,7 @@ public static class ComponentCatalog
             Note = "Needs your own MCPX, BIOS and hard disk files (set them up inside xemu).",
             Repo = "xemu-project/xemu", AssetPattern = @"^xemu-[0-9.]+-windows-x86_64\.zip$",
             Executable = "xemu.exe", PortableMarker = "xemu.toml",
-            Arguments = game => new[] { "-dvd_path", game, "-full-screen" },
+            Arguments = (game, inWindow) => inWindow ? new[] { "-dvd_path", game } : new[] { "-dvd_path", game, "-full-screen" },
             Refuse = game => XboxDisc.CanXemuRead(game) ? null
                 : "xemu only reads XISO images. Convert this full disc dump or extracted folder first.",
         },
@@ -54,7 +54,7 @@ public static class ComponentCatalog
             Key = "xenia", Name = "Xenia Canary", License = "BSD-3-Clause", Systems = new[] { "Xbox 360" },
             Repo = "xenia-canary/xenia-canary-releases", AssetPattern = @"^xenia_canary_windows.*\.zip$",
             Executable = "xenia_canary.exe", PortableMarker = "portable.txt",
-            Arguments = game => new[] { game, "--fullscreen=true" },
+            Arguments = (game, inWindow) => new[] { game, inWindow ? "--fullscreen=false" : "--fullscreen=true" },
             Prepare = PrepareXenia,
         },
     };

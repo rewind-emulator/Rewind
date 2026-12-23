@@ -7,17 +7,9 @@
     <TextBlock x:Name="Message" Text="{Binding ScreenMessage}" Foreground="#AAAAAA" FontSize="14" Margin="16"
                TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center" HorizontalAlignment="Center" />
 
-    <!-- A standalone emulator shown inside our window. Its window is drawn over anything of ours, so the bar has
-         its own row instead of floating on it. -->
-    <Grid x:Name="EmbeddedLayer" RowDefinitions="*,Auto" Background="Black" IsVisible="{Binding IsEmbedded}">
-      <Border x:Name="HostSlot" />
-      <Border x:Name="HostBar" Grid.Row="1" Padding="20,10" Background="#101216">
-        <DockPanel>
-          <Button DockPanel.Dock="Right" Classes="ghost" Content="Close game" x:Name="CloseGame" />
-          <TextBlock Text="{Binding Title}" FontWeight="SemiBold" VerticalAlignment="Center" />
-        </DockPanel>
-      </Border>
-    </Grid>
+    <!-- A standalone emulator shown inside our window. Its window is drawn over anything of ours, so the bar is a
+         small window floating on it (GameBarWindow). -->
+    <Border x:Name="HostSlot" Background="Black" IsVisible="{Binding IsEmbedded}" />
 
     <!-- Paused: a menu in the middle, reachable with the D-pad (B/south chooses, A/east or Esc resumes). -->
     <Border Background="#B8000000" IsVisible="{Binding ShowPauseMenu}">

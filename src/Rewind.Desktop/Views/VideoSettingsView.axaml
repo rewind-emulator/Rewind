@@ -28,8 +28,8 @@
         </Grid>
         <Border Height="1" Background="{DynamicResource LineBrush}" />
         <Grid ColumnDefinitions="*,Auto" Margin="0,10">
-          <StackPanel><TextBlock Text="Xbox games inside Rewind" /><TextBlock Text="Show xemu and Xenia in this window instead of their own" Classes="muted small" TextWrapping="Wrap" /></StackPanel>
-          <ToggleSwitch Grid.Column="1" OnContent="" OffContent="" IsChecked="{Binding Settings.EmulatorsInWindow}" />
+          <StackPanel><TextBlock Text="Xbox games inside Rewind (experimental)" /><TextBlock Text="Show xemu and Xenia in this window. If the picture or controls misbehave, turn it off" Classes="muted small" TextWrapping="Wrap" /></StackPanel>
+          <ToggleSwitch Grid.Column="1" OnContent="" OffContent="" IsChecked="{Binding Settings.PlayInsideWindow}" />
         </Grid>
       </StackPanel>
     </Border>

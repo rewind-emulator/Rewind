@@ -89,8 +89,9 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
     {
         try
         {
-            ScreenMessage = emulator.Launch(Game.RomPath!);
-            if (_settings.EmulatorsInWindow && OperatingSystem.IsWindows()) EmbeddedProcessId = emulator.RunningProcessId;
+            var inWindow = _settings.PlayInsideWindow && OperatingSystem.IsWindows();
+            ScreenMessage = emulator.Launch(Game.RomPath!, inWindow);
+            if (inWindow) EmbeddedProcessId = emulator.RunningProcessId;
         }
         catch (Exception e) { ScreenMessage = $"{emulator.Name} could not start: {e.Message}"; }
     }
