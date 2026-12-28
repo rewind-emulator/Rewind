@@ -22,6 +22,9 @@
 
   <ItemGroup>
     <None Include="..\..\build\RewindCore.dll" Link="RewindCore.dll" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\build\RewindCore.dll')" />
+    <None Include="..\..\build\RewindCoreHost.exe" Link="RewindCoreHost.exe" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="Exists('..\..\build\RewindCoreHost.exe')" />
+    <None Include="..\..\build\libRewindCore.so" Link="libRewindCore.so" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="Exists('..\..\build\libRewindCore.so')" />
+    <None Include="..\..\build\libRewindCore.dylib" Link="libRewindCore.dylib" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="Exists('..\..\build\libRewindCore.dylib')" />
     <None Include="..\..\test-assets\cores\*.dll" Link="cores\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

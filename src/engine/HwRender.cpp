@@ -10,6 +10,11 @@
 #include <algorithm>
 #include <cstring>
 
+// The desktop shows every picture through its own UI.
+void HwRender::setScreen(void*) {}
+void HwRender::dropScreenSurface() {}
+bool HwRender::present(unsigned, unsigned) { return false; }
+
 namespace {
 
 // Windows' gl.h stops at OpenGL 1.1; these are the few newer things we use.
@@ -220,13 +225,4 @@ bool HwRender::read(unsigned width, unsigned height, std::vector<uint8_t>& pixel
     return true;
 }
 
-#elif !defined(__ANDROID__) // HwRenderAndroid.cpp; Linux and macOS come later.
-
-bool HwRender::create(retro_hw_render_callback const&) { return false; }
-bool HwRender::resize(unsigned, unsigned) { return false; }
-void HwRender::destroy() {}
-void HwRender::makeCurrent() {}
-retro_proc_address_t HwRender::procAddress(char const*) const { return nullptr; }
-bool HwRender::read(unsigned, unsigned, std::vector<uint8_t>&) { return false; }
-
-#endif
+#endif // _WIN32

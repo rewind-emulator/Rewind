@@ -116,6 +116,23 @@ public sealed partial class GameCatalog : ObservableObject
         finally { IsScanning = false; }
     }
 
+    /// <summary>Games on the list whose file is gone.</summary>
+    public int MissingCount => _entries.Count(e => e.IsMissing);
+
+    /// <summary>Takes every game whose file is gone off the list. Their saves stay on disk.</summary>
+    public void RemoveMissing() => Drop(e => e.IsMissing);
+
+    /// <summary>Takes one missing game off the list.</summary>
+    public void RemoveMissing(GameItem game) => Drop(e => e.IsMissing && e.Path == game.RomPath);
+
+    private void Drop(Predicate<LibraryEntry> gone)
+    {
+        // A file that has come back since the last scan is not gone after all.
+        if (_entries.RemoveAll(e => gone(e) && !File.Exists(e.Path)) == 0) return;
+        Save();
+        Publish();
+    }
+
     private void Publish()
     {
         var games = _entries.Select(entry =>
@@ -155,7 +172,9 @@ public sealed partial class GameCatalog : ObservableObject
             if (SaveStore.Read(FilePath) is not { } data) return;
             if (JsonSerializer.Deserialize<Saved>(data) is not { } saved) return;
             _folders = saved.Folders;
-            _entries = saved.Games;
+            // A list saved by an earlier version may name consoles that are no longer played.
+            _entries = saved.Games.Where(e => GameSystems.Find(e.System) is not null)
+                .Select(e => e with { Title = GameIdentifier.WithoutDumpMarks(e.Title) }).ToList();
         }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
         {

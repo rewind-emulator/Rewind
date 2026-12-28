@@ -1,11 +1,15 @@
 using System.ComponentModel;
 using Android.App;
+using Android.Graphics.Drawables;
+using Android.Content;
 using Android.Content.PM;
+using Android.Hardware.Input;
 using Android.OS;
 using Android.Views;
 using Android.Widget;
 using AndroidX.Activity;
 using AndroidX.Core.View;
+using Rewind.Core.Emulation;
 using Rewind.Core.ViewModels;
 
 namespace Rewind.Mobile.Player;
@@ -15,12 +19,13 @@ namespace Rewind.Mobile.Player;
     ConfigurationChanges = ConfigChanges.ScreenSize | ConfigChanges.Orientation | ConfigChanges.ScreenLayout
         | ConfigChanges.SmallestScreenSize | ConfigChanges.Density | ConfigChanges.UiMode
         | ConfigChanges.Keyboard | ConfigChanges.KeyboardHidden | ConfigChanges.Navigation)]
-public sealed class PlayerActivity : ComponentActivity
+public sealed class PlayerActivity : ComponentActivity, InputManager.IInputDeviceListener
 {
     private PlayerViewModel? _player;
     private PadView? _pad;
     private TextView? _message;
-    private AlertDialog? _menu;
+    private GameMenu? _menu;
+    private volatile Rewind.Core.Emulation.PixelFrame? _last;
 
     protected override void OnCreate(Bundle? savedInstanceState)
     {
@@ -29,22 +34,91 @@ public sealed class PlayerActivity : ComponentActivity
         _player = player;
         var settings = GameLauncher.Main!.Settings;
 
-        var picture = new GameView(this, settings);
-        _pad = new PadView(this, player.SystemName, settings, GameLauncher.Pads, OpenMenu);
+        var coreKey = GameLauncher.CoreFor(player.SystemName)?.Key ?? "";
+        var choices = OptionStore.Merged(coreKey, player.Game.Id);
+        var picture = new GameView(this, choices.GetValueOrDefault(OptionStore.Scaling, settings.Scaling),
+            choices.GetValueOrDefault(OptionStore.Filter, settings.Filter));
+        _pad = new PadView(this, player.SystemName, player.Game.Id,
+            int.TryParse(choices.GetValueOrDefault(OptionStore.Controller), out var kind) ? kind : EmulationRunner.WiiNunchuk, settings, GameLauncher.Pads, OpenMenu);
         _message = new TextView(this) { Gravity = GravityFlags.Center, Text = player.ScreenMessage };
         _message.SetTextColor(Android.Graphics.Color.White);
 
         var screen = new FrameLayout(this);
+        // Black around the picture, not the theme's grey.
+        Window!.SetBackgroundDrawable(new ColorDrawable(Android.Graphics.Color.Black));
+        screen.SetBackgroundColor(Android.Graphics.Color.Black);
+        // A controller with a touchpad is also a mouse: its arrow has no place over a game.
+        screen.PointerIcon = Android.Views.PointerIcon.GetSystemIcon(this, PointerIconType.Null);
+        // Behind everything: where GPU cores draw, without the picture passing through the app.
+        var window = new SurfaceView(this);
+        window.Holder!.AddCallback(new Screen(runner));
+        screen.AddView(window);
         screen.AddView(picture);
         screen.AddView(_message);
         screen.AddView(_pad);
+        _menu = new GameMenu(this, player, coreKey, picture, _pad, () => Leave(runner)) { Frame = () => _last };
+        screen.AddView(_menu);
+        // The bar for moving the buttons about. The game stays paused under it until it is done.
+        var editor = _editor = new PadEditor(this, _pad, player.SystemName);
+        screen.AddView(editor);
+        _menu.EditLayout = () => editor.Open(_menu.Close);
         SetContentView(screen);
         Window!.AddFlags(WindowManagerFlags.KeepScreenOn);
 
         player.PropertyChanged += OnChanged;
-        runner.FrameReady += picture.Show;
+        runner.FrameReady += frame =>
+        {
+            _last = frame;
+            if (!runner.DrawsToScreen || _menu is { IsOpen: true }) picture.Show(frame);
+        };
+        var size = (Width: 0, Height: 0, Aspect: 0.0);
+        void Place()
+        {
+            if (size.Width == 0 || screen.Width == 0) return;
+            using var at = picture.Target(screen.Width, screen.Height, size.Width, size.Height, size.Aspect);
+            var wanted = new FrameLayout.LayoutParams((int)at.Width(), (int)at.Height(), GravityFlags.Top | GravityFlags.Left)
+            {
+                LeftMargin = (int)at.Left, TopMargin = (int)at.Top,
+            };
+            if (window.LayoutParameters is FrameLayout.LayoutParams now && now.Width == wanted.Width && now.Height == wanted.Height
+                && now.LeftMargin == wanted.LeftMargin && now.TopMargin == wanted.TopMargin) return;
+            window.LayoutParameters = wanted;
+        }
+        runner.ScreenSizeChanged += (width, height, aspect) => RunOnUiThread(() =>
+        {
+            size = (width, height, aspect);
+            Android.Util.Log.Info("RewindStats", $"picture {width}x{height}, shown as {aspect:0.000}:1");
+            picture.Direct = true;
+            picture.Show(null);
+            window.Holder!.SetFixedSize(width, height); // the display scales it, at no cost to us
+            Place();
+        });
+        screen.LayoutChange += (_, _) => screen.Post(Place);
+        _menu.Opened += runner.Capture;
+        _menu.Closed += () =>
+        {
+            if (picture.Direct) picture.Show(null);
+            Place(); // the scaling may have been changed
+        };
+        runner.ThreadStarted = () => Android.OS.Process.SetThreadPriority(Android.OS.ThreadPriority.UrgentDisplay);
         runner.Start();
-        OnBackPressedDispatcher.AddCallback(this, new Back(OpenMenu));
+        OnBackPressedDispatcher.AddCallback(this, new Back(() =>
+        {
+            if (editor.IsOpen) editor.Finish();
+            else if (_menu is { IsOpen: true }) _menu.Back();
+            else OpenMenu();
+        }));
+    }
+
+    [System.Runtime.InteropServices.DllImport("android")]
+    private static extern IntPtr ANativeWindow_fromSurface(IntPtr env, IntPtr surface);
+
+    private sealed class Screen(EmulationRunner runner) : Java.Lang.Object, ISurfaceHolderCallback
+    {
+        public void SurfaceCreated(ISurfaceHolder holder)
+            => runner.SetScreen(ANativeWindow_fromSurface(Android.Runtime.JNIEnv.Handle, holder.Surface!.Handle));
+        public void SurfaceChanged(ISurfaceHolder holder, Android.Graphics.Format format, int width, int height) { }
+        public void SurfaceDestroyed(ISurfaceHolder holder) => runner.SetScreen(IntPtr.Zero);
     }
 
     private sealed class Back(Action action) : OnBackPressedCallback(true)
@@ -61,30 +135,23 @@ public sealed class PlayerActivity : ComponentActivity
             _message.Text = _player.ScreenMessage;
     }
 
+    private PadEditor? _editor;
+
     private void OpenMenu()
     {
-        if (_player is null || _menu is { IsShowing: true }) return;
-        _player.IsPaused = true;
-        GameLauncher.Pads.Release();
-        var items = new[] { "Resume", $"Save state (slot {_player.Slot})", $"Load state (slot {_player.Slot})", "Next slot", "Reset", "Quit game" };
-        _menu = new AlertDialog.Builder(this, Android.Resource.Style.ThemeDeviceDefaultDialogAlert)!
-            .SetTitle(_player.Title)!
-            .SetItems(items, (_, chosen) =>
-            {
-                switch (chosen.Which)
-                {
-                    case 1: _player.SaveStateCommand.Execute(null); break;
-                    case 2: _player.LoadStateCommand.Execute(null); break;
-                    case 3: _player.NextSlotCommand.Execute(null); break;
-                    case 4: _player.ResetCommand.Execute(null); break;
-                    case 5: Finish(); return;
-                }
-                _player.IsPaused = false;
-                if (chosen.Which == 3) new Handler(Looper.MainLooper!).Post(OpenMenu); // show the new slot
-            })!
-            .Create()!;
-        _menu.CancelEvent += (_, _) => _player.IsPaused = false;
-        _menu.Show();
+        if (_editor is not { IsOpen: true }) _menu?.Open();
+    }
+
+    private bool _leaving;
+
+    private async void Leave(EmulationRunner runner)
+    {
+        if (_leaving) return;
+        _leaving = true;
+        // A PS2 takes seconds to hand over its state: say so, so that it does not look stuck.
+        Android.Widget.Toast.MakeText(this, "Saving…", Android.Widget.ToastLength.Short)?.Show();
+        await runner.SaveBeforeLeaving();
+        Finish();
     }
 
     protected override void OnResume()
@@ -93,11 +160,31 @@ public sealed class PlayerActivity : ComponentActivity
         var bars = WindowCompat.GetInsetsController(Window!, Window!.DecorView)!;
         bars.SystemBarsBehavior = WindowInsetsControllerCompat.BehaviorShowTransientBarsBySwipe;
         bars.Hide(WindowInsetsCompat.Type.SystemBars());
-        if (_pad is not null)
-        {
-            _pad.ShowsControls = GameLauncher.Pads.Names.Count == 0;
-            _pad.Invalidate();
-        }
+        ((InputManager)GetSystemService(Context.InputService)!).RegisterInputDeviceListener(this, null);
+        ShowPad();
+    }
+
+    protected override void OnPause()
+    {
+        // While the screen is still there. Swiping the app away afterwards then loses nothing.
+        if (!_leaving) _player?.Runner?.KeepPlace();
+        ((InputManager)GetSystemService(Context.InputService)!).UnregisterInputDeviceListener(this);
+        base.OnPause();
+    }
+
+    // A controller connected or lost while playing: the on-screen one gives way, or comes back.
+    private void ShowPad()
+    {
+        if (_pad is not null) _pad.ShowsControls = GameLauncher.Pads.Names.Count == 0;
+    }
+
+    public void OnInputDeviceAdded(int deviceId) => ShowPad();
+    public void OnInputDeviceChanged(int deviceId) => ShowPad();
+
+    public void OnInputDeviceRemoved(int deviceId)
+    {
+        GameLauncher.Pads.Release(); // whatever it was holding
+        ShowPad();
     }
 
     // Leaving the app must not leave the game running.
@@ -109,7 +196,6 @@ public sealed class PlayerActivity : ComponentActivity
 
     protected override void OnDestroy()
     {
-        _menu?.Dismiss();
         if (_player is not null) _player.PropertyChanged -= OnChanged;
         if (IsFinishing && _player is not null) GameLauncher.Close();
         base.OnDestroy();
@@ -122,10 +208,17 @@ public sealed class PlayerActivity : ComponentActivity
             if (e.Action == KeyEventActions.Up) OpenMenu();
             return true;
         }
+        // In the menu the controller moves around it; its B button goes back.
+        if (e is not null && _menu is { IsOpen: true })
+        {
+            if (e.KeyCode != Keycode.ButtonB) return base.DispatchKeyEvent(e);
+            if (e.Action == KeyEventActions.Up) _menu.Back();
+            return true;
+        }
         if (e is not null && GameLauncher.Pads.Key(e.KeyCode, e.Action == KeyEventActions.Down)) return true;
         return base.DispatchKeyEvent(e);
     }
 
     public override bool DispatchGenericMotionEvent(MotionEvent? e)
-        => e is not null && GameLauncher.Pads.Move(e) || base.DispatchGenericMotionEvent(e);
+        => e is not null && _menu is not { IsOpen: true } && GameLauncher.Pads.Move(e) || base.DispatchGenericMotionEvent(e);
 }

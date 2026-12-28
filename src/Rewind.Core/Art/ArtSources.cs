@@ -61,8 +61,8 @@ public sealed class LibretroThumbnailsSource : IArtSource
     private static readonly Dictionary<string, string> Repositories = new()
     {
         ["Atari 2600"] = "Atari - 2600", ["Atari 5200"] = "Atari - 5200", ["Atari 7800"] = "Atari - 7800",
-        ["Atari Lynx"] = "Atari - Lynx", ["Atari Jaguar"] = "Atari - Jaguar", ["ColecoVision"] = "Coleco - ColecoVision",
-        ["Intellivision"] = "Mattel - Intellivision", ["Odyssey 2"] = "Magnavox - Odyssey2", ["Vectrex"] = "GCE - Vectrex",
+        ["Atari Lynx"] = "Atari - Lynx", ["Atari Jaguar"] = "Atari - Jaguar",
+       
         ["NES"] = "Nintendo - Nintendo Entertainment System", ["Famicom Disk System"] = "Nintendo - Family Computer Disk System",
         ["SNES"] = "Nintendo - Super Nintendo Entertainment System", ["Game Boy"] = "Nintendo - Game Boy",
         ["Game Boy Color"] = "Nintendo - Game Boy Color", ["Game Boy Advance"] = "Nintendo - Game Boy Advance",
@@ -71,9 +71,9 @@ public sealed class LibretroThumbnailsSource : IArtSource
         ["Master System"] = "Sega - Master System - Mark III", ["SG-1000"] = "Sega - SG-1000", ["Game Gear"] = "Sega - Game Gear",
         ["Genesis"] = "Sega - Mega Drive - Genesis", ["Sega CD"] = "Sega - Mega-CD - Sega CD", ["32X"] = "Sega - 32X",
         ["Saturn"] = "Sega - Saturn", ["Dreamcast"] = "Sega - Dreamcast",
-        ["PC Engine"] = "NEC - PC Engine - TurboGrafx 16", ["PC Engine CD"] = "NEC - PC Engine CD - TurboGrafx-CD",
-        ["Neo Geo CD"] = "SNK - Neo Geo CD", ["Neo Geo Pocket"] = "SNK - Neo Geo Pocket", ["CD-i"] = "Philips - CD-i",
-        ["3DO"] = "The 3DO Company - 3DO", ["WonderSwan"] = "Bandai - WonderSwan",
+       
+       
+       
         ["PlayStation"] = "Sony - PlayStation", ["PlayStation 2"] = "Sony - PlayStation 2", ["PlayStation 3"] = "Sony - PlayStation 3",
         ["PSP"] = "Sony - PlayStation Portable", ["Xbox"] = "Microsoft - Xbox", ["Xbox 360"] = "Microsoft - Xbox 360",
     };
@@ -112,7 +112,8 @@ public sealed class LibretroThumbnailsSource : IArtSource
                 using var probe = await http.SendAsync(new HttpRequestMessage(HttpMethod.Head, guess), cancel);
                 if (probe.IsSuccessStatusCode) return guess;
             }
-            return null;
+            // Not finding a guess says nothing: without the list the game must not be taken as having no picture.
+            throw;
         }
 
         var matches = names.Where(n => Key(n) == key).ToList();

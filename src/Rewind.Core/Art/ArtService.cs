@@ -24,7 +24,7 @@ public sealed class ArtService : IDisposable
         _store = store;
         _settings = settings;
         _http = handler is null ? new HttpClient() : new HttpClient(handler);
-        _http.Timeout = TimeSpan.FromSeconds(30);
+        _http.Timeout = TimeSpan.FromSeconds(120); // box art is large for a slow line
         // GitHub refuses requests that say nothing about who is asking.
         _http.DefaultRequestHeaders.UserAgent.ParseAdd("Rewind");
         var libretro = new LibretroThumbnailsSource(store.IndexFolder);
@@ -93,11 +93,18 @@ public sealed class ArtService : IDisposable
                     if (!wantCover && !wantBackground) break;
                     ArtLinks? links;
                     try { links = await source.FindAsync(query, _http, _stop.Token); }
-                    catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException) { reachable = false; continue; }
+                    catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException)
+                    {
+                        Console.WriteLine($"RewindArt: {game.Title} ({game.System}): {e.Message}");
+                        reachable = false;
+                        continue;
+                    }
                     if (links is null) continue;
 
-                    if (wantCover && links.Cover is not null && await TryDownloadAsync(id, ArtKind.Cover, links.Cover)) wantCover = false;
-                    if (wantBackground && links.Background is not null && await TryDownloadAsync(id, ArtKind.Background, links.Background)) wantBackground = false;
+                    if (wantCover && links.Cover is not null)
+                        switch (await TryDownloadAsync(id, ArtKind.Cover, links.Cover)) { case true: wantCover = false; break; case null: reachable = false; break; }
+                    if (wantBackground && links.Background is not null)
+                        switch (await TryDownloadAsync(id, ArtKind.Background, links.Background)) { case true: wantBackground = false; break; case null: reachable = false; break; }
                 }
             }
             finally { _slots.Release(); }
@@ -115,18 +122,27 @@ public sealed class ArtService : IDisposable
         Post(() => RefreshAll(id));
     }
 
-    private async Task<bool> TryDownloadAsync(string id, ArtKind kind, Uri url)
+    /// <returns>False when there is no such picture; null when it could not be fetched this time.</returns>
+    private async Task<bool?> TryDownloadAsync(string id, ArtKind kind, Uri url)
     {
         try
         {
             using var response = await _http.GetAsync(url, _stop.Token);
-            if (!response.IsSuccessStatusCode) return false;
+            if (response.StatusCode == System.Net.HttpStatusCode.NotFound) return false;
+            response.EnsureSuccessStatusCode();
             var bytes = await response.Content.ReadAsByteArrayAsync(_stop.Token);
+            // Some names in the libretro lists are links: the file holds only the name of the real picture.
+            if (bytes.Length < 400 && System.Text.Encoding.UTF8.GetString(bytes) is var link && link.EndsWith(".png", StringComparison.Ordinal))
+                return await TryDownloadAsync(id, kind, new Uri(url, Uri.EscapeDataString(link)));
             if (bytes.Length is < 200 or > 12 * 1024 * 1024 || Extension(bytes) is not { } extension) return false;
             _store.SaveDownloaded(id, kind, bytes, extension);
             return true;
         }
-        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException or UnauthorizedAccessException) { return false; }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException or UnauthorizedAccessException)
+        {
+            Console.WriteLine($"RewindArt: {url} failed: {e.Message}");
+            return null;
+        }
     }
 
     // By content, not by what the server claims: a "404 page" saved as a picture would show nothing.

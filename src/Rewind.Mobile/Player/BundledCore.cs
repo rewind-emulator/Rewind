@@ -38,17 +38,6 @@ public sealed class BundledCore : CoreComponent
         ("prosystem", "ProSystem", "GPL-2.0", new[] { "Atari 7800" }),
         ("handy", "Handy", "Zlib", new[] { "Atari Lynx" }),
         ("virtualjaguar", "Virtual Jaguar", "GPL-3.0", new[] { "Atari Jaguar" }),
-        // Others
-        ("mednafen_pce", "Beetle PCE", "GPL-2.0", new[] { "PC Engine", "PC Engine CD" }),
-        ("geolith", "Geolith", "BSD-3-Clause", new[] { "Neo Geo" }),
-        ("neocd", "NeoCD", "LGPL-3.0", new[] { "Neo Geo CD" }),
-        ("mednafen_ngp", "Beetle NeoPop", "GPL-2.0", new[] { "Neo Geo Pocket" }),
-        ("mednafen_wswan", "Beetle Cygne", "GPL-2.0", new[] { "WonderSwan" }),
-        ("gearcoleco", "Gearcoleco", "GPL-3.0", new[] { "ColecoVision" }),
-        ("freeintv", "FreeIntv", "GPL-3.0", new[] { "Intellivision" }),
-        ("o2em", "O2EM", "Artistic", new[] { "Odyssey 2" }),
-        ("vecx", "vecx", "GPL-3.0", new[] { "Vectrex" }),
-        ("same_cdi", "SAME CDi", "GPL-2.0", new[] { "CD-i" }),
     };
 
     private BundledCore() { }

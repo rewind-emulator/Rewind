@@ -83,9 +83,20 @@ public sealed class GoogleAccount : ICloudAccount
             var refresh = token.TryGetProperty("refresh_token", out var r) ? r.GetString() : null;
             if (refresh is null) throw new InvalidOperationException("Google did not return a lasting sign-in.");
             Directory.CreateDirectory(Path.GetDirectoryName(_tokenPath)!);
-            File.WriteAllBytes(_tokenPath, Protect(Encoding.UTF8.GetBytes(refresh), true));
+            SaveToken(Protect(Encoding.UTF8.GetBytes(refresh), true));
         }
         finally { listener.Stop(); }
+    }
+
+    private void SaveToken(byte[] data)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            // The permissions are set before anything secret is in the file.
+            File.WriteAllBytes(_tokenPath, []);
+            File.SetUnixFileMode(_tokenPath, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        }
+        File.WriteAllBytes(_tokenPath, data);
     }
 
     public void SignOut()
@@ -149,6 +160,9 @@ public sealed class GoogleAccount : ICloudAccount
     // Windows data protection: only this user on this computer can read the token back.
     private static byte[] Protect(byte[] data, bool encrypt)
     {
+        // Only Windows has this; elsewhere the file is readable by its owner alone (see SaveToken).
+        if (!OperatingSystem.IsWindows()) return data;
+
         var input = new Blob { Length = data.Length, Data = Marshal.AllocHGlobal(data.Length) };
         var output = default(Blob);
         try

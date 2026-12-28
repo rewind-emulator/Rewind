@@ -8,11 +8,20 @@ public sealed class GameSheet : Grid
 {
     private readonly BoxView _shade = new() { Color = Colors.Black, Opacity = 0 };
     private readonly Border _panel;
-    private readonly Label _title = new() { FontSize = 20, FontFamily = "OpenSansSemibold" };
-    private readonly Label _info = new() { TextColor = Color.FromArgb("#8A91A5") };
-    private readonly Button _play = new() { Text = "▶  Play", BackgroundColor = Color.FromArgb("#5B8CFF"), TextColor = Colors.White, CornerRadius = 12 };
-    private readonly Button _favorite = new() { BackgroundColor = Color.FromArgb("#2A2E3A"), TextColor = Colors.White, CornerRadius = 12 };
-    private readonly Button _cover = new() { Text = "Change picture", BackgroundColor = Color.FromArgb("#2A2E3A"), TextColor = Colors.White, CornerRadius = 12 };
+    private readonly Grid _starts = new()
+    {
+        ColumnDefinitions = { new(GridLength.Star), new(GridLength.Star) }, RowDefinitions = { new(GridLength.Auto), new(GridLength.Auto) },
+        ColumnSpacing = 8, RowSpacing = 10,
+    };
+    private readonly Label _title = new() { FontSize = 20, FontFamily = Theme.Bold };
+    private readonly Label _info = new() { TextColor = Theme.Muted };
+    private readonly Button _play = new() { BackgroundColor = Theme.Accent, TextColor = Colors.White, CornerRadius = 12 };
+    private readonly Button _restart = Theme.MakeButton("Start from the beginning");
+    private readonly Grid _art = new() { WidthRequest = 64, HeightRequest = 84 };
+    private readonly Button _favorite = Theme.MakeButton("");
+    private readonly Button _settings = Theme.MakeButton("Settings");
+    private readonly Button _cover = Theme.MakeButton("Picture");
+    private readonly Button _remove = Theme.MakeButton("Remove from the list (saves are kept)");
     private readonly Label _message = new() { FontSize = 12, TextColor = Color.FromArgb("#FFB454") };
     private GameItem? _game;
     private Action? _closed;
@@ -22,7 +31,8 @@ public sealed class GameSheet : Grid
         IsVisible = false;
         _panel = new Border
         {
-            BackgroundColor = Color.FromArgb("#1E212A"), StrokeThickness = 0, VerticalOptions = LayoutOptions.End,
+            BackgroundColor = Theme.Raised, StrokeThickness = 0, VerticalOptions = LayoutOptions.End,
+            MaximumWidthRequest = 520, // not a band across a flat screen
             StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(24, 24, 0, 0) },
             Padding = new Thickness(24, 20, 24, 28),
             Content = new VerticalStackLayout
@@ -30,23 +40,51 @@ public sealed class GameSheet : Grid
                 Spacing = 10,
                 Children =
                 {
-                    _title, _info,
-                    _message, _play, _favorite, _cover,
+                    Header(), _message, _starts, _remove, Actions(),
                 },
             },
         };
+        _starts.Add(_play);
+        _starts.Add(_restart);
+        SizeChanged += (_, _) => { if (_game is not null) Arrange(); };
         Add(_shade);
         Add(_panel);
         var close = new TapGestureRecognizer();
         close.Tapped += async (_, _) => await CloseAsync();
         _shade.GestureRecognizers.Add(close);
-        _play.Clicked += async (_, _) =>
+        // Pulled down, the sheet goes away; let go early, it springs back.
+        var pull = new PanGestureRecognizer();
+        var pulled = 0.0;
+        pull.PanUpdated += async (_, e) =>
+        {
+            switch (e.StatusType)
+            {
+                case GestureStatus.Running:
+                    pulled = Math.Max(0, _panel.TranslationY + e.TotalY);
+                    _panel.TranslationY = pulled;
+                    break;
+                case GestureStatus.Completed or GestureStatus.Canceled:
+                    if (pulled > 90) await CloseAsync();
+                    else await _panel.TranslateToAsync(0, 0, 160, Easing.CubicOut);
+                    pulled = 0;
+                    break;
+            }
+        };
+        _panel.GestureRecognizers.Add(pull);
+        _play.Clicked += async (_, _) => await PlayAsync(_play, _game is not null && Widgets.CanResume(_game));
+        _restart.Clicked += async (_, _) => await PlayAsync(_restart, false);
+        _settings.Clicked += async (_, _) =>
+        {
+            if (_game is not { } game) return;
+            if (Player.GameLauncher.CoreFor(game.System) is not { } core) { Tell("No emulator for this console."); return; }
+            await CloseAsync();
+            await Shell.Current.Navigation.PushAsync(new OptionsPage(core, game.Title, game.Id));
+        };
+        _remove.Clicked += async (_, _) =>
         {
             if (_game is null) return;
-            await Anim.Press(_play);
-            var problem = Player.GameLauncher.Play(_game);
-            if (problem is null) await CloseAsync();
-            else _message.Text = problem;
+            Player.GameLauncher.Main?.Catalog.RemoveMissing(_game);
+            await CloseAsync();
         };
         _cover.Clicked += async (_, _) =>
         {
@@ -61,26 +99,103 @@ public sealed class GameSheet : Grid
         };
     }
 
+    private void Tell(string problem)
+    {
+        _message.Text = problem;
+        _message.IsVisible = true;
+    }
+
+    private async Task PlayAsync(Button pressed, bool resume)
+    {
+        if (_game is null) return;
+        Anim.Tick();
+        await Anim.Press(pressed);
+        var problem = Player.GameLauncher.Play(_game, resume);
+        if (problem is null) await CloseAsync();
+        else Tell(problem);
+    }
+
+    private View Header()
+    {
+        var words = new VerticalStackLayout { VerticalOptions = LayoutOptions.Center, Spacing = 2, Children = { _title, _info } };
+        var header = new Grid { ColumnDefinitions = { new(GridLength.Auto), new(GridLength.Star) }, ColumnSpacing = 14 };
+        header.Add(Widgets.Rounded(_art, 10), 0, 0);
+        header.Add(words, 1, 0);
+        return header;
+    }
+
+    private View Actions()
+    {
+        var row = new Grid { ColumnDefinitions = { new(GridLength.Star), new(GridLength.Star), new(GridLength.Star) }, ColumnSpacing = 8 };
+        row.Add(_favorite, 0, 0);
+        row.Add(_settings, 1, 0);
+        row.Add(_cover, 2, 0);
+        return row;
+    }
+
+    // Flat, there is little height: the two ways to start sit side by side and everything draws closer.
+    private void Arrange()
+    {
+        var flat = Widgets.Flat;
+        var both = _restart.IsVisible;
+        Grid.SetRow(_play, 0);
+        Grid.SetColumn(_play, 0);
+        Grid.SetColumnSpan(_play, flat && both ? 1 : 2);
+        Grid.SetRow(_restart, flat ? 0 : 1);
+        Grid.SetColumn(_restart, flat ? 1 : 0);
+        Grid.SetColumnSpan(_restart, flat ? 1 : 2);
+        _art.WidthRequest = flat ? 42 : 64;
+        _art.HeightRequest = flat ? 55 : 84;
+        _panel.Padding = flat ? new Thickness(20, 12) : new Thickness(24, 20, 24, 28);
+        ((VerticalStackLayout)_panel.Content!).Spacing = flat ? 8 : 10;
+    }
+
     private void Show()
     {
         _title.Text = _game!.Title;
-        _info.Text = $"{_game.System} · {_game.LastPlayedText}";
-        _favorite.Text = _game.IsFavorite ? "★ In favorites" : "☆ Add to favorites";
+        _info.Text = _game.IsMissing ? $"{_game.System} · File not found" : $"{_game.System} · {_game.LastPlayedText}";
+        _remove.IsVisible = _game.IsMissing;
+        _starts.IsVisible = !_game.IsMissing;
+        _favorite.Text = _game.IsFavorite ? "★ Favorite" : "☆ Favorite";
+        var resume = Widgets.CanResume(_game);
+        _play.Text = resume ? "▶  Resume where you left" : "▶  Play";
+        _restart.IsVisible = resume;
+        Widgets.Art(_art, _game, 36);
+        _message.IsVisible = !string.IsNullOrEmpty(_message.Text);
+        Arrange();
     }
 
     public async Task OpenAsync(GameItem game, Action closed)
     {
         _game = game;
         _closed = closed;
-        Show();
         _message.Text = "";
+        Show();
         IsVisible = true;
         _panel.TranslationY = 420;
-        await Task.WhenAll(_shade.FadeToAsync(0.55, 220), _panel.TranslateToAsync(0, 0, 300, Easing.CubicOut));
+        BlurPage(18);
+        await Task.WhenAll(_shade.FadeToAsync(Blur.Supported ? 0.3 : 0.55, 220), _panel.TranslateToAsync(0, 0, 300, Easing.CubicOut));
+    }
+
+    // Everything on the page except the sheet itself.
+    private void BlurPage(float radius)
+    {
+        if (Parent is not Layout page) return;
+        foreach (var child in page.Children.OfType<VisualElement>())
+            if (child != this) Blur.Set(child.Handler?.PlatformView as Android.Views.View, radius);
+    }
+
+    /// <summary>The phone's back button: closes the sheet if it is up.</summary>
+    public bool Back()
+    {
+        if (!IsVisible) return false;
+        _ = CloseAsync();
+        return true;
     }
 
     public async Task CloseAsync()
     {
+        BlurPage(0);
         await Task.WhenAll(_shade.FadeToAsync(0, 180), _panel.TranslateToAsync(0, 420, 220, Easing.CubicIn));
         IsVisible = false;
         _closed?.Invoke();

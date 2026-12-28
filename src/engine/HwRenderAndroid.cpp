@@ -5,6 +5,7 @@
 
 #include <EGL/egl.h>
 #include <GLES3/gl3.h>
+#include <android/native_window.h>
 
 #include <algorithm>
 #include <cstring>
@@ -36,7 +37,7 @@ bool HwRender::create(retro_hw_render_callback const& request) {
 
     EGLint const wanted[] = {
         EGL_RENDERABLE_TYPE, 0x0040, // EGL_OPENGL_ES3_BIT
-        EGL_SURFACE_TYPE, EGL_PBUFFER_BIT,
+        EGL_SURFACE_TYPE, EGL_PBUFFER_BIT | EGL_WINDOW_BIT,
         EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_ALPHA_SIZE, 8,
         EGL_NONE
     };
@@ -44,7 +45,9 @@ bool HwRender::create(retro_hw_render_callback const& request) {
     EGLint count = 0;
     if (!eglChooseConfig(display(), wanted, &config, 1, &count) || count == 0) return false;
 
-    // The picture goes to our own framebuffer, so the surface only has to exist.
+    _device = config; // kept to make the window surface with
+
+    // The core draws into our own framebuffer, so this surface only has to exist.
     EGLint const size[] = { EGL_WIDTH, 1, EGL_HEIGHT, 1, EGL_NONE };
     _window = eglCreatePbufferSurface(display(), config, size);
 
@@ -92,6 +95,7 @@ bool HwRender::resize(unsigned width, unsigned height) {
 }
 
 void HwRender::destroy() {
+    dropScreenSurface();
     if (_context != nullptr) {
         makeCurrent();
         if (_framebuffer != 0) {
@@ -111,7 +115,59 @@ void HwRender::destroy() {
 }
 
 void HwRender::makeCurrent() {
-    if (_context != nullptr) eglMakeCurrent(display(), _window, _window, _context);
+    if (_context == nullptr) return;
+    EGLSurface const surface = _screenSurface != nullptr ? _screenSurface : _window;
+    eglMakeCurrent(display(), surface, surface, _context);
+}
+
+void HwRender::dropScreenSurface() {
+    if (_screenSurface == nullptr) return;
+    eglMakeCurrent(display(), _window, _window, _context);
+    eglDestroySurface(display(), _screenSurface);
+    _screenSurface = nullptr;
+}
+
+void HwRender::setScreen(void* window) {
+    dropScreenSurface();
+    if (_screen != nullptr) ANativeWindow_release(static_cast<ANativeWindow*>(_screen));
+    _screen = window;
+}
+
+bool HwRender::present(unsigned width, unsigned height) {
+    if (!hasScreen() || _framebuffer == 0 || width == 0 || height == 0 || width > _width || height > _height) return false;
+
+    if (_screenSurface == nullptr) {
+        EGLSurface const made = eglCreateWindowSurface(display(), _device, static_cast<ANativeWindow*>(_screen), nullptr);
+        if (made == EGL_NO_SURFACE) return false;
+        _screenSurface = made;
+        makeCurrent();
+        eglSwapInterval(display(), 0); // the sound sets the pace, not the display
+    }
+    makeCurrent();
+
+    EGLint screenWidth = 0, screenHeight = 0;
+    eglQuerySurface(display(), _screenSurface, EGL_WIDTH, &screenWidth);
+    eglQuerySurface(display(), _screenSurface, EGL_HEIGHT, &screenHeight);
+
+    // The core expects to find its own state again.
+    GLint read = 0, draw = 0;
+    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &read);
+    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &draw);
+    GLboolean const scissor = glIsEnabled(GL_SCISSOR_TEST);
+    if (scissor) glDisable(GL_SCISSOR_TEST);
+
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, _framebuffer);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+    // A window's first row is the bottom one, like OpenGL's: a top-row-first picture is turned over.
+    bool const upright = _callback.bottom_left_origin;
+    glBlitFramebuffer(0, 0, width, height, 0, upright ? 0 : screenHeight, screenWidth, upright ? screenHeight : 0,
+        GL_COLOR_BUFFER_BIT, GL_LINEAR);
+    bool const shown = eglSwapBuffers(display(), _screenSurface) == EGL_TRUE;
+
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, read);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, draw);
+    if (scissor) glEnable(GL_SCISSOR_TEST);
+    return shown;
 }
 
 retro_proc_address_t HwRender::procAddress(char const* symbol) const {

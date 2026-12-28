@@ -5,7 +5,7 @@ namespace Rewind.Core.Services;
 /// <summary>What view-models may ask the shell to do, without knowing any UI types.</summary>
 public interface INavigator
 {
-    void Play(GameItem game);
+    void Play(GameItem game, bool fromStart = false);
     /// <summary>Opens the game's own page: its picture, play time and, later, its settings.</summary>
     void ShowDetails(GameItem game);
     void ExitGame();

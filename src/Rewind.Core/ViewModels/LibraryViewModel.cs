@@ -43,8 +43,13 @@ public partial class LibraryViewModel : ObservableObject
     [ObservableProperty] private string _searchText = "";
     [ObservableProperty] private string _selectedSystem = AllSystems;
 
+    [NotifyPropertyChangedFor(nameof(CanResume)), NotifyPropertyChangedFor(nameof(PlayText))]
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasSelection))]
     private GameItem? _selectedGame;
+
+    public bool CanResume => SelectedGame is not null && SaveStore.HasPlace(SelectedGame.Id);
+    public string PlayText => CanResume ? "Resume" : "Play";
+    [RelayCommand] private void PlayFromStart() { if (SelectedGame is not null) _nav.Play(SelectedGame, fromStart: true); }
 
     public bool HasSelection => SelectedGame is not null;
     public bool IsEmpty => Games.Count == 0;

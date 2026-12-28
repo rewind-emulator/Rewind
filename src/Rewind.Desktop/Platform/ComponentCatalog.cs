@@ -38,7 +38,10 @@ public static class ComponentCatalog
         Core("handy", "Handy", "Zlib", "", "Atari Lynx"),
         Core("virtualjaguar", "Virtual Jaguar", "GPL-3.0", "", "Atari Jaguar"),
 
-        // Xbox has no libretro core: these run in their own window.
+        // Xbox and Xbox 360 can run either way, as chosen in Settings > Video: these cores inside Rewind,
+        // or the emulators below in a window.
+        Core("xemu", "xemu core", "GPL-2.0", "Needs your own MCPX, BIOS and hard disk files.", "Xbox"),
+        Core("xenia_edge", "Xenia Edge core", "BSD-3-Clause", "", "Xbox 360"),
         new Emulator
         {
             Key = "xemu", Name = "xemu", License = "GPL-2.0", Systems = new[] { "Xbox" },

@@ -4,6 +4,8 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <!-- The frame loop is too slow on phones without it, even while developing. -->
+    <Optimize>true</Optimize>
   </PropertyGroup>
 
   <ItemGroup>

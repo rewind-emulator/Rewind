@@ -46,3 +46,20 @@ that folder (`LICENSE-retroarch-assets.txt`). The console names and logos remain
 
 The button pictures in `src/Rewind.Desktop/Assets/Prompts` are from Kenney's Input Prompts pack
 (https://kenney.nl/assets/input-prompts), released to the public domain (CC0).
+
+## Touch controller pictures
+
+The pictures in `src/Rewind.Mobile/Resources/Pad` are from libretro's common-overlays
+(https://github.com/libretro/common-overlays, `gamepads/flat/img`), licensed CC BY 4.0, unchanged. The licence
+text is in that folder (`LICENSE-common-overlays.txt`).
+
+## Pixel font
+
+`src/Rewind.Mobile/Resources/Fonts/PressStart2P-Regular.ttf` is Press Start 2P
+(https://github.com/google/fonts, `ofl/pressstart2p`), under the SIL Open Font License 1.1. The licence text
+is in `src/Rewind.Mobile/Resources/Licenses/PressStart2P-OFL.txt`.
+
+## Vulkan headers
+
+`third-party/vulkan/include` holds the Vulkan and Vulkan Video headers from the Khronos Group, as shipped with
+the Android NDK r27c, under the Apache License 2.0 (https://github.com/KhronosGroup/Vulkan-Headers).

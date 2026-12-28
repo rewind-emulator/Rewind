@@ -1,6 +1,8 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:app="using:Rewind.Desktop"
+             xmlns:models="using:Rewind.Core.Models"
+             Classes="arrive"
              x:Class="Rewind.Desktop.Views.BigPictureLibraryView">
   <UserControl.Styles>
     <Style Selector="ListBox.bp ListBoxItem">
@@ -21,6 +23,10 @@
       <Setter Property="ZIndex" Value="2" />
       <Setter Property="Background" Value="Transparent" />
     </Style>
+    <Style Selector="ListBox.bp ListBoxItem:selected Border.cover">
+      <Setter Property="BoxShadow" Value="0 0 34 3 #80000000" />
+      <Setter Property="BorderThickness" Value="3" />
+    </Style>
     <Style Selector="ListBox.bp ListBoxItem:selected /template/ ContentPresenter">
       <Setter Property="Background" Value="Transparent" />
     </Style>
@@ -30,17 +36,26 @@
   </UserControl.Styles>
 
   <Grid>
-    <!-- The selected game's picture, blurred, fills the screen. -->
-    <Grid DataContext="{Binding SelectedGame}" IsVisible="{Binding $parent[UserControl].DataContext.HasSelection}">
-      <Image Source="{Binding BackgroundPath, Converter={x:Static app:PathToBitmapConverter.Instance}, ConverterParameter=900}"
-             Stretch="UniformToFill" Opacity="0.8" IsVisible="{Binding HasBackground}">
-        <Image.Effect><BlurEffect Radius="10" /></Image.Effect>
-      </Image>
-      <Image Source="{Binding CoverPath, Converter={x:Static app:PathToBitmapConverter.Instance}, ConverterParameter=500}"
-             Stretch="UniformToFill" Opacity="0.4" IsVisible="{Binding !HasBackground}">
-        <Image.Effect><BlurEffect Radius="18" /></Image.Effect>
-      </Image>
-    </Grid>
+    <!-- The selected game's picture, blurred, fills the screen, and fades into the next one's. -->
+    <TransitioningContentControl Content="{Binding SelectedGame}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+      <TransitioningContentControl.PageTransition>
+        <CrossFade Duration="0:0:0.35" />
+      </TransitioningContentControl.PageTransition>
+      <TransitioningContentControl.ContentTemplate>
+        <DataTemplate x:DataType="models:GameItem">
+          <Grid>
+            <Image Source="{Binding BackgroundPath, Converter={x:Static app:PathToBitmapConverter.Instance}, ConverterParameter=900}"
+                   Stretch="UniformToFill" Opacity="0.8" IsVisible="{Binding HasBackground}">
+              <Image.Effect><BlurEffect Radius="10" /></Image.Effect>
+            </Image>
+            <Image Source="{Binding CoverPath, Converter={x:Static app:PathToBitmapConverter.Instance}, ConverterParameter=500}"
+                   Stretch="UniformToFill" Opacity="0.4" IsVisible="{Binding !HasBackground}">
+              <Image.Effect><BlurEffect Radius="18" /></Image.Effect>
+            </Image>
+          </Grid>
+        </DataTemplate>
+      </TransitioningContentControl.ContentTemplate>
+    </TransitioningContentControl>
     <Border>
       <Border.Background>
         <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
@@ -102,6 +117,7 @@
             <Border Classes="cover" Classes.art="{Binding HasCover}" Width="240" Height="320">
               <Grid>
 <Border Background="{Binding CoverColor}" IsVisible="{Binding !HasCover}" />
+                <Border Classes="backdrop" IsVisible="{Binding HasCover}"><Border.Background><ImageBrush Stretch="UniformToFill" Source="{Binding CoverPath, Converter={x:Static app:PathToBitmapConverter.Instance}, ConverterParameter=24}" /></Border.Background></Border>
                 <Border CornerRadius="{DynamicResource CardRadius}" IsVisible="{Binding HasCover}"><Border.Background><ImageBrush Stretch="Uniform" Source="{Binding CoverPath, Converter={x:Static app:PathToBitmapConverter.Instance}, ConverterParameter=500}" /></Border.Background></Border>
                 <Image Source="{Binding System, Converter={x:Static app:SystemIconConverter.Instance}}" Width="120" Height="120" Opacity="0.45" Margin="0,-30,0,0" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasCover}" />
                 <Border Classes="scrim" IsVisible="{Binding !HasCover}" />

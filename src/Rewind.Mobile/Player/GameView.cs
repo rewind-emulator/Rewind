@@ -5,7 +5,6 @@ using Paint = Android.Graphics.Paint;
 using View = Android.Views.View;
 using RectF = Android.Graphics.RectF;
 using Rewind.Core.Emulation;
-using Rewind.Core.Services;
 
 namespace Rewind.Mobile.Player;
 
@@ -13,15 +12,28 @@ namespace Rewind.Mobile.Player;
 public sealed class GameView : View
 {
     private readonly Paint _paint = new();
-    private readonly string _scaling;
+    private string _scaling;
+    private string _filter = "";
     private volatile PixelFrame? _frame;
     private PixelFrame? _drawn;
     private Bitmap? _bitmap;
 
-    public GameView(Context context, AppSettings settings) : base(context)
+    public string Scaling
     {
-        _scaling = settings.Scaling;
-        _paint.FilterBitmap = settings.Filter == "Smooth";
+        get => _scaling;
+        set { _scaling = value; PostInvalidate(); }
+    }
+
+    public string Filter
+    {
+        get => _filter;
+        set { _filter = value; _paint.FilterBitmap = value == "Smooth"; PostInvalidate(); }
+    }
+
+    public GameView(Context context, string scaling, string filter) : base(context)
+    {
+        _scaling = scaling;
+        Filter = filter;
         // The frames are BGRA and Android reads RGBA: swap red and blue while drawing.
         _paint.SetColorFilter(new ColorMatrixColorFilter(new float[]
         {
@@ -33,16 +45,38 @@ public sealed class GameView : View
     }
 
     /// <summary>Called on the emulation thread.</summary>
-    public void Show(PixelFrame frame)
+    /// <summary>The game draws on the window behind: this view only shows copies, over it.</summary>
+    public bool Direct { get; set; }
+
+    public void Show(PixelFrame? frame)
     {
         _frame = frame;
         PostInvalidate();
     }
 
+    /// <summary>Where the picture goes on a screen of this size.</summary>
+    public RectF Target(int viewWidth, int viewHeight, int frameWidth, int frameHeight, double aspect = 0)
+    {
+        if (aspect > 0) frameWidth = (int)Math.Round(frameHeight * aspect);
+        var upright = viewHeight > viewWidth;
+        float areaWidth = viewWidth, areaHeight = upright ? viewHeight * 0.5f : viewHeight;
+        var scale = Math.Min(areaWidth / frameWidth, areaHeight / frameHeight);
+        if (_scaling == "Integer scale") scale = Math.Max(1, MathF.Floor(scale));
+        if (_scaling == "Original size") scale = 1;
+        float width = frameWidth * scale, height = frameHeight * scale;
+        if (_scaling == "Stretch") (width, height) = (areaWidth, areaHeight);
+        float x = (areaWidth - width) / 2, y = (areaHeight - height) / 2;
+        return new RectF(x, y, x + width, y + height);
+    }
+
     protected override void OnDraw(Canvas canvas)
     {
+        if (_frame is not { } frame)
+        {
+            if (!Direct) canvas.DrawColor(Android.Graphics.Color.Black);
+            return;
+        }
         canvas.DrawColor(Android.Graphics.Color.Black);
-        if (_frame is not { } frame) return;
         if (_bitmap is null || _bitmap.Width != frame.Width || _bitmap.Height != frame.Height)
         {
             _bitmap?.Recycle();
@@ -56,15 +90,7 @@ public sealed class GameView : View
             _drawn = frame;
         }
 
-        var upright = Height > Width;
-        float areaWidth = Width, areaHeight = upright ? Height * 0.5f : Height;
-        var scale = Math.Min(areaWidth / frame.Width, areaHeight / frame.Height);
-        if (_scaling == "Integer scale") scale = Math.Max(1, MathF.Floor(scale));
-        if (_scaling == "Original size") scale = 1;
-        float width = frame.Width * scale, height = frame.Height * scale;
-        if (_scaling == "Stretch") (width, height) = (areaWidth, areaHeight);
-        float x = (areaWidth - width) / 2, y = (areaHeight - height) / 2;
-        using var target = new RectF(x, y, x + width, y + height);
+        using var target = Target(Width, Height, frame.Width, frame.Height, frame.Aspect);
         canvas.DrawBitmap(_bitmap, null, target, _paint);
     }
 }

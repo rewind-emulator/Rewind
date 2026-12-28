@@ -22,6 +22,7 @@
     <StackPanel Orientation="Horizontal" Spacing="10">
       <Button Classes="accent" Content="Add folder" Command="{Binding Catalog.AddFolderCommand}" />
       <Button Classes="ghost" Content="Rescan" Command="{Binding Catalog.ScanCommand}" />
+      <Button Classes="ghost" Content="{Binding RemoveMissingText}" IsVisible="{Binding HasMissing}" Command="{Binding RemoveMissingCommand}" />
     </StackPanel>
     <TextBlock Text="{Binding Catalog.StatusText}" Classes="muted small" TextWrapping="Wrap" />
 

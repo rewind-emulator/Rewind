@@ -78,6 +78,10 @@ public partial class VideoSettingsViewModel : ObservableObject
     public AppSettings Settings { get; }
     public string[] ScalingModes { get; } = { "Fit to window", "Integer scale", "Stretch", "Original size" };
     public string[] Filters { get; } = { "Sharp pixels", "Smooth", "CRT scanlines" };
+    /// <summary>Embedding another program's window is only possible on Windows.</summary>
+    public string[] RunModes { get; } = OperatingSystem.IsWindows()
+        ? new[] { AppSettings.RunsInCore, AppSettings.RunsInWindow, AppSettings.RunsEmbedded }
+        : new[] { AppSettings.RunsInCore, AppSettings.RunsInWindow };
 }
 
 public partial class AudioSettingsViewModel : ObservableObject
@@ -137,18 +141,38 @@ public partial class ControlsSettingsViewModel : ObservableObject
 
 // ---- Game folders --------------------------------------------------------
 
-public sealed class FoldersSettingsViewModel : ObservableObject
+public sealed partial class FoldersSettingsViewModel : ObservableObject
 {
     public FoldersSettingsViewModel(GameCatalog catalog, AppSettings settings)
     {
         Catalog = catalog;
         Settings = settings;
-        catalog.Changed += () => OnPropertyChanged(nameof(Folders));
+        catalog.Changed += () =>
+        {
+            OnPropertyChanged(nameof(Folders));
+            _asked = false;
+            OnPropertyChanged(nameof(RemoveMissingText));
+            OnPropertyChanged(nameof(HasMissing));
+        };
     }
 
     public GameCatalog Catalog { get; }
     public AppSettings Settings { get; }
     public IReadOnlyList<string> Folders => Catalog.Folders;
+
+    private bool _asked;
+    public bool HasMissing => Catalog.MissingCount > 0;
+    public string RemoveMissingText => _asked
+        ? $"Press again to remove {Catalog.MissingCount} games (saves are kept)"
+        : $"Remove missing games ({Catalog.MissingCount})";
+
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    private void RemoveMissing()
+    {
+        if (_asked) { Catalog.RemoveMissing(); return; }
+        _asked = true;
+        OnPropertyChanged(nameof(RemoveMissingText));
+    }
 }
 
 // ---- Settings hub --------------------------------------------------------

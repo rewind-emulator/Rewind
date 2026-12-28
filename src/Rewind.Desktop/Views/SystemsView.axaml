@@ -1,7 +1,8 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:app="using:Rewind.Desktop"
-             x:Class="Rewind.Desktop.Views.SystemsView">
+             x:Class="Rewind.Desktop.Views.SystemsView"
+             Classes="arrive">
   <DockPanel Margin="36,32,16,0">
     <TextBlock DockPanel.Dock="Top" Text="Systems" Classes="h1" Margin="0,0,0,24" />
     <Grid>

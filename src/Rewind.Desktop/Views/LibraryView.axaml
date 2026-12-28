@@ -1,7 +1,8 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:app="using:Rewind.Desktop"
-             x:Class="Rewind.Desktop.Views.LibraryView">
+             x:Class="Rewind.Desktop.Views.LibraryView"
+             Classes="arrive">
   <Grid ColumnDefinitions="*,330">
     <DockPanel Margin="36,32,16,0">
       <StackPanel DockPanel.Dock="Top" Spacing="18" Margin="0,0,0,24">
@@ -43,6 +44,7 @@
                   <Border Classes="cover tile" Classes.selected="{Binding IsSelected}" Classes.art="{Binding HasCover}">
                     <Grid>
 <Border Background="{Binding CoverColor}" IsVisible="{Binding !HasCover}" />
+                      <Border Classes="backdrop" IsVisible="{Binding HasCover}"><Border.Background><ImageBrush Stretch="UniformToFill" Source="{Binding CoverPath, Converter={x:Static app:PathToBitmapConverter.Instance}, ConverterParameter=24}" /></Border.Background></Border>
                       <Border CornerRadius="{DynamicResource CardRadius}" IsVisible="{Binding HasCover}"><Border.Background><ImageBrush Stretch="Uniform" Source="{Binding CoverPath, Converter={x:Static app:PathToBitmapConverter.Instance}, ConverterParameter=400}" /></Border.Background></Border>
                       <Image Classes="sysicon" Source="{Binding System, Converter={x:Static app:SystemIconConverter.Instance}}" Width="90" Height="90" Opacity="0.45" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasCover}" />
                       <Border Classes="scrim" IsVisible="{Binding !HasCover}" />
@@ -79,6 +81,7 @@
         <Border Classes="cover" Classes.art="{Binding HasCover}" Height="250">
           <Grid>
 <Border Background="{Binding CoverColor}" IsVisible="{Binding !HasCover}" />
+            <Border Classes="backdrop" IsVisible="{Binding HasCover}"><Border.Background><ImageBrush Stretch="UniformToFill" Source="{Binding CoverPath, Converter={x:Static app:PathToBitmapConverter.Instance}, ConverterParameter=24}" /></Border.Background></Border>
             <Border CornerRadius="{DynamicResource CardRadius}" IsVisible="{Binding HasCover}"><Border.Background><ImageBrush Stretch="Uniform" Source="{Binding CoverPath, Converter={x:Static app:PathToBitmapConverter.Instance}, ConverterParameter=700}" /></Border.Background></Border>
             <Image Source="{Binding System, Converter={x:Static app:SystemIconConverter.Instance}}" Width="140" Height="140" Opacity="0.45" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasCover}" />
             <Border Classes="scrim" IsVisible="{Binding !HasCover}" />
@@ -93,9 +96,12 @@
                 Command="{Binding $parent[UserControl].DataContext.PlayCommand}">
           <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
             <TextBlock Text="▶" VerticalAlignment="Center" />
-            <TextBlock Text="Play" VerticalAlignment="Center" />
+            <TextBlock Text="{Binding $parent[UserControl].DataContext.PlayText}" VerticalAlignment="Center" />
           </StackPanel>
         </Button>
+        <Button Classes="ghost" Content="Start from beginning" HorizontalAlignment="Stretch"
+                IsVisible="{Binding $parent[UserControl].DataContext.CanResume}"
+                Command="{Binding $parent[UserControl].DataContext.PlayFromStartCommand}" />
         <Button Classes="ghost" Content="{Binding FavoriteText}" HorizontalAlignment="Stretch"
                 Command="{Binding $parent[UserControl].DataContext.ToggleFavoriteCommand}" />
         <Button Classes="ghost" Content="Details" HorizontalAlignment="Stretch"

@@ -22,9 +22,18 @@ public partial class GameDetailViewModel : ObservableObject
     }
 
     public GameItem Game { get; }
+    /// <summary>The core that plays this game's console; empty when none does.</summary>
+    public string CoreKey { get; init; } = "";
     public bool CanChooseCover => _art is not null && _imagePicker is not null;
 
+    public bool CanResume => SaveStore.HasPlace(Game.Id);
+    public string PlayText => CanResume ? "Resume" : "Play";
+    /// <summary>Takes a game whose file is gone off the list.</summary>
+    public Action? Remove { get; init; }
+
     [RelayCommand] private void Play() => _nav.Play(Game);
+    [RelayCommand] private void PlayFromStart() => _nav.Play(Game, fromStart: true);
+    [RelayCommand] private void RemoveFromList() => Remove?.Invoke();
     [RelayCommand] private void Back() => _nav.ExitGame();
     [RelayCommand] private void ToggleFavorite() => Game.IsFavorite = !Game.IsFavorite;
     [RelayCommand] private void ResetCover() => _art?.ResetCover(Game);

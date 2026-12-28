@@ -22,6 +22,27 @@ internal static class NativeMethods
     public static extern void Rewind_SetOption(IntPtr handle, [MarshalAs(Utf8)] string key, [MarshalAs(Utf8)] string value);
 
     [DllImport(Lib, CallingConvention = Call)] public static extern IntPtr Rewind_GetLastError(IntPtr handle);
+    [DllImport(Lib, CallingConvention = Call)] public static extern IntPtr Rewind_GetOptions(IntPtr handle);
+    [DllImport(Lib, CallingConvention = Call)] public static extern void Rewind_SetWindow(IntPtr handle, IntPtr window);
+    [DllImport(Lib, CallingConvention = Call)] public static extern int Rewind_GetDiscCount(IntPtr handle);
+    [DllImport(Lib, CallingConvention = Call)] public static extern int Rewind_GetDisc(IntPtr handle);
+
+    [DllImport(Lib, CallingConvention = Call)]
+    [return: MarshalAs(UnmanagedType.I1)]
+    public static extern bool Rewind_InsertDisc(IntPtr handle, int index);
+
+    [DllImport(Lib, CallingConvention = Call)]
+    public static extern int Rewind_AddDisc(IntPtr handle, [MarshalAs(Utf8)] string path);
+    [DllImport(Lib, CallingConvention = Call)]
+    [return: MarshalAs(Bool)]
+    public static extern bool Rewind_GetScreenFrame(IntPtr handle, out int width, out int height);
+    [DllImport(Lib, CallingConvention = Call)]
+    [return: MarshalAs(Bool)]
+    public static extern bool Rewind_Capture(IntPtr handle);
+    [DllImport(Lib, CallingConvention = Call)] public static extern IntPtr Rewind_GetControllers(IntPtr handle);
+    [DllImport(Lib, CallingConvention = Call)]
+    [return: MarshalAs(Bool)]
+    public static extern bool Rewind_HasVulkan();
 
     // Core and game
     [DllImport(Lib, CallingConvention = Call)]

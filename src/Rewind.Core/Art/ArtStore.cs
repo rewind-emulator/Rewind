@@ -71,7 +71,7 @@ public sealed class ArtStore
 
     // ---- Games no source has a picture for: do not ask again for a while ----
 
-    private string MissesPath => Path.Combine(_folder, "misses.json");
+    private string MissesPath => Path.Combine(_folder, "misses3.json");
 
     public bool IsMissing(string gameId, ArtKind kind)
     {

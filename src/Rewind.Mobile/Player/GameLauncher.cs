@@ -18,8 +18,12 @@ public static class GameLauncher
 
     public static void Use(MainViewModel main, AndroidGamepads pads) => (_main, Pads) = (main, pads);
 
+    public static Rewind.Core.Updates.CoreComponent? CoreFor(string system)
+        => _main?.Updates.Components.Select(i => i.Component).OfType<Rewind.Core.Updates.CoreComponent>()
+            .FirstOrDefault(c => c.Systems.Contains(system));
+
     /// <returns>Null when the game started, otherwise why it did not.</returns>
-    public static string? Play(GameItem game)
+    public static string? Play(GameItem game, bool resume = false)
     {
         if (_main is null) return "The app is not ready.";
         _main.Play(game);
@@ -29,6 +33,7 @@ public static class GameLauncher
             _main.ExitGame();
             return problem;
         }
+        if (player.Runner is { } runner) (runner.ResumeOnStart, runner.SaveOnExit) = (resume, true);
         var activity = Platform.CurrentActivity!;
         activity.StartActivity(new Intent(activity, typeof(PlayerActivity)));
         return null;

@@ -24,6 +24,11 @@ public sealed class SaveStore
     /// <summary>Where the core writes files of its own, such as memory cards.</summary>
     public string CoreFolder => Path.Combine(Folder, "core");
     public string BatteryPath => Path.Combine(Folder, "battery.srm");
+    /// <summary>The state saved by itself on leaving; the numbered slots start at one.</summary>
+    public const int AutoSlot = 0;
+    /// <summary>True when the game was left somewhere it can be taken up again.</summary>
+    public static bool HasPlace(string gameId) => File.Exists(new SaveStore(gameId).StatePath(AutoSlot));
+
     public string StatePath(int slot) => Path.Combine(Folder, "states", $"slot{slot}.state");
     /// <summary>Notes which core build made a state.</summary>
     public string StateBuildPath(int slot) => StatePath(slot) + ".core";

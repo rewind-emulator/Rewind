@@ -46,18 +46,14 @@ public static class GameIdentifier
             case ".rvz" or ".wia": return Rvz(path);
             case ".wad": return Head(path, 8) is { } w && w[3] == 0x20 && w[4] == 'I' && w[5] == 's' ? new("Wii") : null;
             case ".zip": return Zip(path, hint);
-            case ".7z": return hint is "Arcade" or "Neo Geo" ? new(hint) : null;
             case ".pbp": return new(hint == "PlayStation" ? "PlayStation" : "PSP");
             case ".xex": return new("Xbox 360", null, XboxDisc.XexTitleId(ReadAt(path, 0, 0x4000)));
             case ".xbe": return XboxDisc.XbeIdentity(at => ReadAt(path, at, 0x200));
             case ".ciso": return hint is "Wii" or "GameCube" or "PSP" or "PlayStation 2" ? new(hint) : new("GameCube");
             // These extensions are also used by documents and source code, so ask for proof.
             case ".md": return SegaCartridge(path) ?? (hint == "Genesis" ? new("Genesis") : null);
-            case ".col": return hint == "ColecoVision" || Head(path, 2) is [0xAA, 0x55] or [0x55, 0xAA] ? new("ColecoVision") : null;
-            case ".int": return hint == "Intellivision" ? new(hint) : null;
-            case ".o2": return hint == "Odyssey 2" ? new(hint) : null;
             case ".vb": return hint == "Virtual Boy" ? new(hint) : null;
-            // ".ngc" is Neo Geo Pocket, but some people use it for GameCube.
+            // Some people name GameCube discs ".ngc".
             case ".ngc" when new FileInfo(path).Length > 16 * 1024 * 1024: return new("GameCube");
         }
 
@@ -106,10 +102,6 @@ public static class GameIdentifier
         if (start.StartsWith("SEGA SEGAKATANA", StringComparison.Ordinal)) return new("Dreamcast");
         if (start.StartsWith("SEGA SEGASATURN", StringComparison.Ordinal)) return new("Saturn");
         if (start.StartsWith("SEGADISCSYSTEM", StringComparison.Ordinal) || start.StartsWith("SEGABOOTDISC", StringComparison.Ordinal)) return new("Sega CD");
-        if (boot is [1, 0x5A, 0x5A, 0x5A, 0x5A, 0x5A, 1, ..]) return new("3DO");
-
-        for (var i = 0; i < 4; i++)
-            if (disc.Sector(i).AsSpan().IndexOf("PC Engine CD-ROM SYSTEM"u8) >= 0) return new("PC Engine CD");
 
         if (disc.IsIso9660)
         {
@@ -121,8 +113,6 @@ public static class GameIdentifier
                 return new(Encoding.ASCII.GetString(config).Contains("BOOT2", StringComparison.Ordinal) ? "PlayStation 2" : "PlayStation");
             if (disc.ReadFile("PSX.EXE") is not null || disc.SystemId == "PLAYSTATION")
                 return new(hint == "PlayStation 2" ? hint : "PlayStation");
-            if (disc.SystemId.StartsWith("CD-RTOS", StringComparison.Ordinal)) return new("CD-i");
-            if (disc.ReadFile("IPL.TXT") is not null) return new("Neo Geo CD");
         }
 
         return hint is null ? null : new(hint);
@@ -187,7 +177,6 @@ public static class GameIdentifier
 
     private static Identification? Zip(string path, string? hint)
     {
-        if (hint is "Arcade" or "Neo Geo") return new(hint); // a ROM set, not one ROM in a wrapper
         using var zip = ZipFile.OpenRead(path);
         foreach (var entry in zip.Entries.Take(64))
         {
@@ -241,9 +230,13 @@ public static class GameIdentifier
     {
         var disc = Regex.Match(name, @"\((Disc|Disk|CD) ?[0-9A-Z]+\)", RegexOptions.IgnoreCase);
         var title = Regex.Replace(name, @"\s*(\([^)]*\)|\[[^\]]*\])", "").Replace('_', ' ').Trim();
+        title = WithoutDumpMarks(title);
         if (title.Length == 0) title = name;
         return disc.Success ? $"{title} {disc.Value}" : title;
     }
+
+    /// <summary>"Game.nkit" is how a shrunk disc image is named; the mark is not part of the game's name.</summary>
+    public static string WithoutDumpMarks(string title) => Regex.Replace(title, @"\.(nkit|trimmed)$", "", RegexOptions.IgnoreCase);
 
     private static uint BigEndian(byte[] data, int at) => BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(at));
 

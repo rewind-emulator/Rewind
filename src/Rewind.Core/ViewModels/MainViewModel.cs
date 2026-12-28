@@ -24,6 +24,7 @@ public partial class MainViewModel : ObservableObject, INavigator
     private NavItem _activeNav;
     private LibraryViewModel? _systemPage; // the console whose games are open under "Systems"
     private readonly GameCatalog _catalog;
+    public GameCatalog Catalog => _catalog;
     private readonly IReadOnlyList<BindingRow> _bindings = ControlsSettingsViewModel.Defaults();
 
     private readonly Func<int, double, IAudioOutput>? _createAudio;
@@ -92,13 +93,18 @@ public partial class MainViewModel : ObservableObject, INavigator
         CurrentPage = item.Page;
     }
 
-    public void Play(GameItem game)
+    public void Play(GameItem game, bool fromStart = false)
     {
         _catalog.MarkPlayed(game);
-        CurrentPage = new PlayerViewModel(game, this, _bindings, Settings, _createAudio, Updates, _platform.Gamepads, _sync);
+        CurrentPage = new PlayerViewModel(game, this, _bindings, Settings, _createAudio, Updates, _platform.Gamepads, _sync) { Library = () => _catalog.Games, FromStart = fromStart };
     }
 
-    public void ShowDetails(GameItem game) => CurrentPage = new GameDetailViewModel(game, this, Art, _imagePicker);
+    public void ShowDetails(GameItem game) => CurrentPage = new GameDetailViewModel(game, this, Art, _imagePicker)
+    {
+        CoreKey = Updates.Components.Select(i => i.Component).OfType<Rewind.Core.Updates.CoreComponent>()
+            .FirstOrDefault(c => c.Systems.Contains(game.System))?.Key ?? "",
+        Remove = () => { _catalog.RemoveMissing(game); ExitGame(); },
+    };
 
     public void ExitGame()
     {

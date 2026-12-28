@@ -16,8 +16,19 @@ public partial class App : Application
             folderPicker: new GamesFolder(), imagePicker: new PicturePicker());
         Player.GameLauncher.Use(main, platform.Pads);
         var library = (LibraryViewModel)main.NavItems[0].Page;
-        // The first start: the app's own games folder, which needs no permission.
-        if (library.Catalog.Folders.Count == 0) library.Catalog.AddFolderCommand.Execute(null);
-        return new Window(new AppShell(main));
+        // Earlier versions added a folder of their own inside Android/data. Drop it unless games are in it.
+        var old = GamesFolder.OldDefault;
+        if (library.Catalog.Folders.Contains(old) && !Directory.EnumerateFiles(old, "*", SearchOption.AllDirectories).Any())
+            library.Catalog.RemoveFolderCommand.Execute(old);
+        Theme.Use(this, main.Settings);
+        var window = new Window(new AppShell(main));
+        main.Settings.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName != nameof(AppSettings.ThemeName)) return;
+            // The pages take their colours when they are made: make them again, back on Settings.
+            Theme.Use(this, main.Settings);
+            window.Page = new AppShell(main, openSettings: true);
+        };
+        return window;
     }
 }

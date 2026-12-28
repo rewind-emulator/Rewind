@@ -42,6 +42,9 @@
       </DockPanel>
     </Border>
 
-    <ContentControl Content="{Binding CurrentPage}" />
+    <Panel>
+      <Border Classes="glow" IsVisible="{Binding !IsPlaying}" />
+      <ContentControl Content="{Binding CurrentPage}" />
+    </Panel>
   </DockPanel>
 </UserControl>

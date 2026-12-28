@@ -22,6 +22,8 @@
     <MauiImage Include="Resources\Images\*.svg" BaseSize="24,24" />
     <!-- The console pictures of the desktop app. Raw assets, because some names start with a digit. -->
     <MauiAsset Include="..\Rewind.Desktop\Assets\Systems\*.png" LogicalName="Systems/%(Filename)%(Extension)" />
+    <!-- Touch buttons from libretro's common-overlays, CC BY 4.0: see the licence beside them. -->
+    <MauiAsset Include="Resources\Pad\*.png" LogicalName="Pad/%(Filename)%(Extension)" />
     <MauiFont Include="Resources\Fonts\*" />
   </ItemGroup>
 

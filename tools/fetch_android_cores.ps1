@@ -6,8 +6,7 @@ param(
     [string[]]$Cores = @(
         'fceumm', 'bsnes', 'gambatte', 'mgba', 'melondsds', 'mednafen_vb', 'mupen64plus_next_gles3', 'dolphin',
         'pcsx_rearmed', 'armsx2', 'ppsspp', 'gearsystem', 'blastem', 'clownmdemu', 'yabasanshiro', 'flycast',
-        'stella', 'a5200', 'prosystem', 'handy', 'virtualjaguar', 'mednafen_pce', 'geolith', 'neocd',
-        'mednafen_ngp', 'mednafen_wswan', 'gearcoleco', 'freeintv', 'o2em', 'vecx', 'same_cdi',
+        'stella', 'a5200', 'prosystem', 'handy', 'virtualjaguar',
         'rpcs3', 'xemu', 'xenia_edge'))
 
 $ErrorActionPreference = 'Stop'

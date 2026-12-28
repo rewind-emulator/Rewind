@@ -48,6 +48,7 @@
       </DockPanel>
     </Border>
 
+    <Border Grid.Column="1" Classes="glow" IsVisible="{Binding !IsPlaying}" />
     <ContentControl Classes="page" Classes.playing="{Binding IsPlaying}" Content="{Binding CurrentPage}" />
   </Grid>
 </UserControl>

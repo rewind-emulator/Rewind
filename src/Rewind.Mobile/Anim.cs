@@ -23,8 +23,15 @@ public static class Anim
         await view.ScaleToAsync(1, 160, Easing.SpringOut);
     }
 
+    /// <summary>A short touch in the hand, as the system's own buttons give; the phone's setting decides.</summary>
+    public static void Tick()
+    {
+        try { HapticFeedback.Default.Perform(HapticFeedbackType.Click); }
+        catch (Exception e) when (e is FeatureNotSupportedException or PermissionException) { }
+    }
+
     public static void OnTap(View view, Func<Task> action) => view.GestureRecognizers.Add(new TapGestureRecognizer
     {
-        Command = new Command(async () => { await Press(view); await action(); }),
+        Command = new Command(async () => { Tick(); await Press(view); await action(); }),
     });
 }

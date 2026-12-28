@@ -9,8 +9,38 @@ using Rewind.Core.Updates;
 
 namespace Rewind.Core.ViewModels;
 
+/// <summary>A disc that can be put in while playing.</summary>
+public sealed record DiscChoice(string Label, bool Inserted, Action Insert);
+
 public partial class PlayerViewModel : ObservableObject, IDisposable
 {
+    /// <summary>The games of the library, among which the other discs of this one are.</summary>
+    public Func<IReadOnlyList<GameItem>> Library { get; init; } = Array.Empty<GameItem>;
+
+    private static string WithoutDisc(string title) => System.Text.RegularExpressions.Regex.Replace(title,
+        @"\s*\((Disc|Disk|CD) ?[0-9A-Z]+\)", "", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+    /// <summary>
+    /// The core's own list where it has several discs, as from a playlist; otherwise the other discs of this game
+    /// found in the library. Empty when there is only the one.
+    /// </summary>
+    public IReadOnlyList<DiscChoice> Discs
+    {
+        get
+        {
+            if (Runner is not { } runner) return Array.Empty<DiscChoice>();
+            var name = WithoutDisc(Game.Title);
+            var files = Library().Where(g => g.System == Game.System && !g.IsMissing && g.RomPath is not null
+                    && g.Title != name && WithoutDisc(g.Title).Equals(name, StringComparison.OrdinalIgnoreCase))
+                .OrderBy(g => g.Title).ToList();
+            if (files.Count > 1 && runner.DiscCount > 0)
+                return files.Select(g => new DiscChoice(g.Title, g.RomPath == runner.DiscPath, () => runner.InsertDiscFile(g.RomPath!))).ToList();
+            return runner.DiscCount > 1
+                ? Enumerable.Range(0, runner.DiscCount).Select(i => new DiscChoice($"Disc {i + 1}", i == runner.Disc, () => runner.ChangeDisc(i))).ToList()
+                : Array.Empty<DiscChoice>();
+        }
+    }
+
     private readonly INavigator _nav;
     private readonly IReadOnlyList<BindingRow> _bindings;
     private readonly SynchronizationContext? _ui = SynchronizationContext.Current;
@@ -41,6 +71,12 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
     }
 
     public GameItem Game { get; }
+    /// <summary>Asked to begin again, not from where the game was left.</summary>
+    public bool FromStart { get; init; }
+    public AppSettings Settings => _settings;
+    /// <summary>The key of the core running the game; empty before it starts.</summary>
+    public string CoreKey => _playing?.Key ?? "";
+    private CoreComponent? _playing;
     public string Title => Game.Title;
     public string SystemName => Game.System;
     /// <summary>Appears after the saves are synced; the view starts it.</summary>
@@ -89,12 +125,16 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
     {
         try
         {
-            var inWindow = _settings.PlayInsideWindow && OperatingSystem.IsWindows();
+            var inWindow = OperatingSystem.IsWindows() && AppSettings.RunsEmbedded
+                == (Game.System == "Xbox" ? _settings.XboxMode : _settings.Xbox360Mode);
             ScreenMessage = emulator.Launch(Game.RomPath!, inWindow);
             if (inWindow) EmbeddedProcessId = emulator.RunningProcessId;
         }
         catch (Exception e) { ScreenMessage = $"{emulator.Name} could not start: {e.Message}"; }
     }
+
+    private static string MissingXboxFiles() => string.Join(", ", new[] { "mcpx_1.0.bin", "Complex_4627v1.03.bin", "xbox_hdd.qcow2" }
+        .Where(name => !File.Exists(Path.Combine(SaveStore.SystemFolder, "xemu", name))));
 
     private void Start()
     {
@@ -103,7 +143,11 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
             ScreenMessage = "The game file was not found.";
             return;
         }
-        var component = _updates.Components.Select(i => i.Component).FirstOrDefault(c => c.Systems.Contains(Game.System));
+        // A console with both a core and an emulator of its own is run as the user chose.
+        var mode = Game.System switch { "Xbox" => _settings.XboxMode, "Xbox 360" => _settings.Xbox360Mode, _ => null };
+        var component = _updates.Components.Select(i => i.Component).Where(c => c.Systems.Contains(Game.System))
+            .OrderBy(c => mode is null || (c is CoreComponent) == (mode == AppSettings.RunsInCore) ? 0 : 1)
+            .FirstOrDefault();
         if (component is null)
         {
             ScreenMessage = $"{Game.System} games cannot be played yet.";
@@ -123,6 +167,11 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
             return;
         }
         var core = (CoreComponent)component;
+        if (core.Key == "xemu" && MissingXboxFiles() is { Length: > 0 } missing)
+        {
+            ScreenMessage = $"The Xbox core needs these files: {missing}. Put them in a folder named BIOS next to your games and scan again, or choose another way to run Xbox games in Settings > Video.";
+            return;
+        }
         if (_sync is { IsOn: true }) _ = SyncThenRunAsync(core);
         else Run(core);
     }
@@ -172,6 +221,7 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
 
     private void Run(CoreComponent component)
     {
+        _playing = component;
         ScreenMessage = "";
         var core = component.LibraryPath!;
         var latency = _settings.LatencyMs;
@@ -180,7 +230,7 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
             _createAudio is null ? null : rate => _createAudio(rate, latency),
             _settings.Muted ? 0f : (float)(_settings.Volume / 100), latency, Game.System == "Nintendo 64",
             $"{component.Key} {component.Installed!.Id}".Trim(),
-            _gamepads, !StickSystems.Contains(Game.System)) { IsPaused = IsPaused };
+            _gamepads, !StickSystems.Contains(Game.System), component.Key, OptionStore.Merged(component.Key, Game.Id)) { IsPaused = IsPaused };
         Runner.Failed += message => OnUi(() => ScreenMessage = message);
         Runner.Status += message => OnUi(() => StatusMessage = message);
         StatusMessage = Game.System == "Nintendo 64"

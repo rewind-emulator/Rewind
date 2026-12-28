@@ -18,6 +18,42 @@ public partial class MainWindow : Window
             if (_vm is { Settings.BigPictureMode: false } vm && Host.Content is Control shell && PadNavigation.Handle(shell, vm, e))
                 e.Handled = true;
         }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        // Alt+Enter makes any screen full, a running game included.
+        AddHandler(KeyDownEvent, (_, e) =>
+        {
+            if (e.Key != Key.Enter || !e.KeyModifiers.HasFlag(KeyModifiers.Alt)) return;
+            ToggleFullScreen();
+            e.Handled = true;
+        }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        // The mouse's side button goes back, as the phone's back does.
+        AddHandler(PointerPressedEvent, (_, e) =>
+        {
+            if (!e.GetCurrentPoint(this).Properties.IsXButton1Pressed) return;
+            var target = FocusManager?.GetFocusedElement() as InputElement ?? this;
+            target.RaiseEvent(new KeyEventArgs { RoutedEvent = KeyDownEvent, Key = Key.Escape, Source = target });
+            e.Handled = true;
+        }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+    }
+
+    private WindowState _windowed = WindowState.Normal;
+
+    public void ToggleFullScreen()
+    {
+        if (WindowState == WindowState.FullScreen) WindowState = _windowed;
+        else (_windowed, WindowState) = (WindowState, WindowState.FullScreen);
+    }
+
+    // Closing the window in the middle of a game keeps its place first.
+    private bool _placeKept;
+
+    protected override async void OnClosing(WindowClosingEventArgs e)
+    {
+        base.OnClosing(e);
+        if (_placeKept || e.Cancel || _vm?.CurrentPage is not PlayerViewModel { Runner: { } runner }) return;
+        e.Cancel = true;
+        _placeKept = true;
+        await Task.WhenAny(runner.SaveBeforeLeaving(), Task.Delay(15000));
+        Close();
     }
 
     public void Show(MainViewModel vm)
@@ -36,9 +72,8 @@ public partial class MainWindow : Window
         base.OnKeyDown(e);
         // F11 goes in and out of Big Picture.
         if (e.Key != Key.F11 || _vm is null) return;
-        // With a game shown inside, F11 only makes it bigger: swapping the shell would pull its window out.
-        if (_vm.CurrentPage is Rewind.Core.ViewModels.PlayerViewModel { IsEmbedded: true })
-            WindowState = WindowState == WindowState.FullScreen ? WindowState.Normal : WindowState.FullScreen;
+        // During a game F11 is full screen: swapping the shell would pull the game's window out.
+        if (_vm.CurrentPage is PlayerViewModel) ToggleFullScreen();
         else
             _vm.ToggleBigPicture();
         e.Handled = true;

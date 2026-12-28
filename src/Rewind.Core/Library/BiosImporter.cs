@@ -15,8 +15,6 @@ public static class BiosImporter
     private static readonly HashSet<string> Known = new(StringComparer.OrdinalIgnoreCase)
     {
         "sega_101.bin", "mpr-17933.bin", "bios_CD_U.bin", "bios_CD_E.bin", "bios_CD_J.bin", "bios_E.bin", "bios_U.bin", "bios_J.bin",
-        "neogeo.zip", "panafz10.bin", "panafz1.bin", "panafz1j.bin", "goldstar.bin", "sanyotry.bin",
-        "syscard1.pce", "syscard2.pce", "syscard3.pce", "gexpress.pce",
         "gba_bios.bin", "lynxboot.img", "disksys.rom", "bios.min", "scummvm.zip",
         "dc_boot.bin", "dc_flash.bin",
     };
@@ -58,6 +56,22 @@ public static class BiosImporter
                     continue;
                 }
 
+                // The Xbox core looks for three files of fixed names; the disk image holds the saves, so it is
+                // copied once and never replaced.
+                if (XboxName(file) is { } wanted)
+                {
+                    var xbox = Path.Combine(systemFolder, "xemu", wanted);
+                    if (File.Exists(xbox)) continue;
+                    try
+                    {
+                        Directory.CreateDirectory(Path.GetDirectoryName(xbox)!);
+                        File.Copy(file, xbox);
+                        added.Add(name);
+                    }
+                    catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+                    continue;
+                }
+
                 if (!PlayStation.IsMatch(name) && !Known.Contains(name)) continue;
 
                 // Flycast looks for its files in a folder of their own.
@@ -73,6 +87,15 @@ public static class BiosImporter
             }
         }
         return added;
+    }
+
+    private static string? XboxName(string file)
+    {
+        var name = Path.GetFileName(file).ToLowerInvariant();
+        if (name.EndsWith(".qcow2")) return "xbox_hdd.qcow2";
+        if (!name.EndsWith(".bin")) return null;
+        if (name.StartsWith("mcpx")) return "mcpx_1.0.bin";
+        return name.StartsWith("complex") ? "Complex_4627v1.03.bin" : null;
     }
 
     private static readonly HashSet<string> PlayStation2Extensions = new(StringComparer.OrdinalIgnoreCase)

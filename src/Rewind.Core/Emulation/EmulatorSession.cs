@@ -23,13 +23,17 @@ public sealed record AvInfo(int Width, int Height, double AspectRatio, double Fp
 /// <summary>
 /// Safe wrapper over one native emulation session. Not thread safe: create, use and dispose it on one thread.
 /// </summary>
-public sealed class EmulatorSession : IDisposable
+public sealed class EmulatorSession : ICoreSession
 {
     private IntPtr _handle;
 
     public EmulatorSession() => _handle = NativeMethods.Rewind_Create();
 
     public string LastError => Text(NativeMethods.Rewind_GetLastError(Handle));
+
+    /// <summary>The settings the core declared, and the controllers it offers (see CoreOption and ControllerKind).</summary>
+    public string Options => Text(NativeMethods.Rewind_GetOptions(Handle));
+    public string Controllers => Text(NativeMethods.Rewind_GetControllers(Handle));
 
     /// <summary>Call before LoadCore. The system folder holds BIOS files.</summary>
     public void SetDirectories(string system, string save)
@@ -62,6 +66,13 @@ public sealed class EmulatorSession : IDisposable
     /// <summary>0 = NTSC, 1 = PAL, -1 = no game loaded.</summary>
     public int Region => NativeMethods.Rewind_GetRegion(Handle);
 
+    /// <summary>A window for GPU cores to draw on (Android): an ANativeWindow the engine takes over, or zero.</summary>
+    public void SetWindow(IntPtr window) => NativeMethods.Rewind_SetWindow(Handle, window);
+    /// <summary>True when the last picture went straight to the window, and GetFrame has nothing.</summary>
+    public bool TryGetScreenFrame(out int width, out int height) => NativeMethods.Rewind_GetScreenFrame(Handle, out width, out height);
+    /// <summary>Makes GetFrame give a copy of what is on the window.</summary>
+    public bool Capture() => NativeMethods.Rewind_Capture(Handle);
+
     public VideoFrame? GetFrame()
     {
         if (!NativeMethods.Rewind_GetVideoFrame(Handle, out var data, out var w, out var h, out var pitch, out var fmt))
@@ -88,6 +99,12 @@ public sealed class EmulatorSession : IDisposable
     public void SetAnalog(int port, int stick, int x, int y) => NativeMethods.Rewind_SetAnalog(Handle, port, stick, x, y);
 
     public bool SetControllerDevice(int port, int device) => NativeMethods.Rewind_SetControllerDevice(Handle, port, device);
+
+    /// <summary>How many discs the core has in its list; nothing for a console without a drive.</summary>
+    public int DiscCount => NativeMethods.Rewind_GetDiscCount(Handle);
+    public int Disc => NativeMethods.Rewind_GetDisc(Handle);
+    public bool InsertDisc(int index) => NativeMethods.Rewind_InsertDisc(Handle, index);
+    public int AddDisc(string path) => NativeMethods.Rewind_AddDisc(Handle, path);
 
     public byte[]? SaveState()
     {

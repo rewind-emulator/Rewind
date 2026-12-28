@@ -197,6 +197,69 @@
     </Setter>
   </Style>
 
+  <!-- Behind a cover that does not have the card's shape: its own colours, soft and dim. -->
+  <Style Selector="Border.backdrop">
+    <Setter Property="Opacity" Value="0.55" />
+    <Setter Property="CornerRadius" Value="{DynamicResource CardRadius}" />
+  </Style>
+
+  <!-- A card that steps forward also casts a shadow. -->
+  <Style Selector="Button.plain:pointerover Border.cover.tile, Button.plain:focus-visible Border.cover.tile">
+    <Setter Property="BoxShadow" Value="0 14 30 0 #90000000" />
+  </Style>
+
+  <!-- Buttons answer a press by giving way a little. -->
+  <Style Selector="Button.ghost, Button.accent">
+    <Setter Property="Transitions">
+      <Transitions><TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.09" /></Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Button.ghost:pressed, Button.accent:pressed">
+    <Setter Property="RenderTransform" Value="scale(0.97)" />
+  </Style>
+  <Style Selector="Button.ghost.on">
+    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+
+  <Style Selector="Border.card.menu">
+    <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BoxShadow" Value="0 24 60 0 #A0000000" />
+  </Style>
+
+  <!-- A page arrives by rising into place. -->
+  <Style Selector="UserControl.arrive, Border.card.menu">
+    <Style.Animations>
+      <Animation Duration="0:0:0.2" Easing="CubicEaseOut" FillMode="Both">
+        <KeyFrame Cue="0%">
+          <Setter Property="Opacity" Value="0" />
+          <Setter Property="TranslateTransform.Y" Value="16" />
+        </KeyFrame>
+        <KeyFrame Cue="100%">
+          <Setter Property="Opacity" Value="1" />
+          <Setter Property="TranslateTransform.Y" Value="0" />
+        </KeyFrame>
+      </Animation>
+    </Style.Animations>
+  </Style>
+
+  <!-- A wash of the theme's colour falling from the top of a page. -->
+  <Style Selector="Border.glow">
+    <Setter Property="IsHitTestVisible" Value="False" />
+    <Setter Property="Height" Value="300" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+    <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="Opacity" Value="0.13" />
+    <Setter Property="OpacityMask">
+      <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+        <GradientStop Color="#FF000000" Offset="0" />
+        <GradientStop Color="#00000000" Offset="1" />
+      </LinearGradientBrush>
+    </Setter>
+  </Style>
+
   <!-- Selectable option card (themes, layouts) -->
   <Style Selector="Border.option">
     <Setter Property="BorderThickness" Value="2" />

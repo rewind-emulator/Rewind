@@ -11,26 +11,8 @@
          small window floating on it (GameBarWindow). -->
     <Border x:Name="HostSlot" Background="Black" IsVisible="{Binding IsEmbedded}" />
 
-    <!-- Paused: a menu in the middle, reachable with the D-pad (B/south chooses, A/east or Esc resumes). -->
-    <Border Background="#B8000000" IsVisible="{Binding ShowPauseMenu}">
-      <Border Classes="card" Padding="26" Width="380" HorizontalAlignment="Center" VerticalAlignment="Center">
-        <StackPanel Spacing="8">
-          <TextBlock Text="{Binding Title}" FontSize="20" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-          <TextBlock Text="Paused" Classes="muted" Margin="0,0,0,10" />
-          <Button x:Name="ResumeButton" Classes="accent" Content="Resume" Padding="16,13" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding ResumeCommand}" />
-          <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,6,0,0">
-            <Button Classes="ghost" Content="‹" Padding="18,10" Command="{Binding PreviousSlotCommand}" />
-            <TextBlock Grid.Column="1" Text="{Binding SlotText}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-            <Button Grid.Column="2" Classes="ghost" Content="›" Padding="18,10" Command="{Binding NextSlotCommand}" />
-          </Grid>
-          <Button Classes="ghost" Content="Save state" Padding="16,12" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding SaveStateCommand}" />
-          <Button Classes="ghost" Content="Load state" Padding="16,12" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding LoadStateCommand}" />
-          <Button Classes="ghost" Content="Reset" Padding="16,12" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding ResetCommand}" />
-          <Button Classes="ghost" Content="Back to library" Padding="16,12" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding BackCommand}" />
-          <TextBlock Text="{Binding StatusMessage}" Classes="muted small" TextWrapping="Wrap" TextAlignment="Center" Margin="0,8,0,0" />
-        </StackPanel>
-      </Border>
-    </Border>
+    <!-- Paused: a menu in the middle, reachable with the D-pad (B/south chooses, A/east or Esc goes back). -->
+    <Border x:Name="MenuHost" Background="#B8000000" Padding="0,24" IsVisible="{Binding ShowPauseMenu}" />
 
     <StackPanel VerticalAlignment="Bottom">
       <StackPanel Spacing="10" Margin="32,0,32,16" HorizontalAlignment="Center"
@@ -58,9 +40,13 @@
       <Border x:Name="Bar" Padding="20,12" Background="#E6101216" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0">
         <DockPanel>
           <Button DockPanel.Dock="Left" Classes="ghost" Content="← Library" Command="{Binding BackCommand}" Margin="0,0,16,0" />
+          <Button x:Name="FullScreenButton" DockPanel.Dock="Right" Classes="ghost" Content="⛶ Full screen" Margin="8,0,0,0" Click="OnFullScreen" />
           <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" IsVisible="{Binding CanControl}">
             <Button Classes="ghost" Content="{Binding PauseText}" Command="{Binding TogglePauseCommand}" />
-            <ComboBox ItemsSource="{Binding Slots}" SelectedItem="{Binding Slot}" Width="90" />
+            <!-- Not a drop-down: its list is a window of its own, and the pointer going into it hid the bar and shut it. -->
+            <Button Classes="ghost" Content="‹" ToolTip.Tip="Previous slot" Command="{Binding PreviousSlotCommand}" />
+            <TextBlock Text="{Binding SlotText}" MinWidth="48" TextAlignment="Center" VerticalAlignment="Center" />
+            <Button Classes="ghost" Content="›" ToolTip.Tip="Next slot" Command="{Binding NextSlotCommand}" />
             <Button Classes="ghost" Content="Save state" Command="{Binding SaveStateCommand}" />
             <Button Classes="ghost" Content="Load state" Command="{Binding LoadStateCommand}" />
             <Button Classes="ghost" Content="Reset" Command="{Binding ResetCommand}" />

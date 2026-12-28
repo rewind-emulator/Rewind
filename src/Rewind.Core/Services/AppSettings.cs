@@ -29,8 +29,13 @@ public partial class AppSettings : ObservableObject
     [ObservableProperty] private double _touchOpacity = 0.6;
     [ObservableProperty] private bool _touchHaptics = true;
 
-    // Standalone emulators (Xbox, Xbox 360): inside Rewind's window, or in their own
-    [ObservableProperty] private bool _playInsideWindow; // experimental: off unless asked for
+    // How Xbox and Xbox 360 games run: see the constants
+    public const string RunsInCore = "Core inside Rewind", RunsInWindow = "Emulator in its own window",
+        RunsEmbedded = "Emulator inside Rewind's window";
+    [ObservableProperty] private string _xboxMode = RunsInWindow;
+    [ObservableProperty] private string _xbox360Mode = RunsInWindow;
+    /// <summary>The earlier form of the choice above, still read from old settings.</summary>
+    public bool PlayInsideWindow { get; set; }
 
     // Updates
     [ObservableProperty] private bool _checkUpdates = true;
@@ -66,7 +71,8 @@ public partial class AppSettings : ObservableObject
         ThemeName = o.ThemeName; LayoutName = o.LayoutName;
         Scaling = o.Scaling; Filter = o.Filter; VSync = o.VSync; ShowFps = o.ShowFps;
         CheckUpdates = o.CheckUpdates; DownloadArt = o.DownloadArt; BigPictureMode = o.BigPictureMode;
-        PlayInsideWindow = o.PlayInsideWindow;
+        XboxMode = o.XboxMode; Xbox360Mode = o.Xbox360Mode;
+        if (o.PlayInsideWindow) XboxMode = Xbox360Mode = RunsEmbedded;
         TouchScale = o.TouchScale; TouchOpacity = o.TouchOpacity; TouchHaptics = o.TouchHaptics;
         Volume = o.Volume; Muted = o.Muted; LatencyMs = o.LatencyMs;
     }

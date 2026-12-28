@@ -35,7 +35,46 @@ public sealed record PadDesign(PadButton[] Face, PadButton[] Left, PadButton[] R
 
     private static PadButton[] One(string label, GameButton button) => new PadButton[] { new(label, button) };
 
-    public static PadDesign For(string system) => system switch
+    // The Wii Remote's kinds, by the numbers Dolphin gives them; each with and without MotionPlus.
+    private static PadDesign? Wii(int controller) => controller switch
+    {
+        // With the Nunchuk. Start and Select here are + and −, L and R are 2 and 1: the runner trades them.
+        EmulationRunner.WiiNunchuk or EmulationRunner.WiiNunchukPlus => new(new PadButton[]
+            {
+                new("A", GameButton.A, 10, -10, 36, "#2D6CDF"), new("B", GameButton.B, -56, 34, 30),
+                new("1", GameButton.R, -52, -44, 20), new("2", GameButton.L, 56, 50, 20),
+            }, new PadButton[] { new("Z", GameButton.Y), new("C", GameButton.X) }, One("SHAKE", GameButton.R2),
+            new PadButton[] { new("−", GameButton.Select), new("HOME", GameButton.R3), new("+", GameButton.Start) },
+            Stick: true, RightStick: true),
+        // Upright.
+        1 or 1793 => new(new PadButton[]
+            {
+                new("A", GameButton.A, 0, -20, 38, "#2D6CDF"), new("B", GameButton.B, -60, 30, 30),
+                new("1", GameButton.X, 20, 46, 24), new("2", GameButton.Y, 68, 14, 24),
+            }, None, One("SHAKE", GameButton.R2),
+            new PadButton[] { new("−", GameButton.Select), new("HOME", GameButton.R3), new("+", GameButton.Start) },
+            RightStick: true),
+        // Sideways.
+        513 or 2049 => new(new PadButton[]
+            {
+                new("1", GameButton.B, -24, 28, 32), new("2", GameButton.A, 46, -4, 32),
+                new("A", GameButton.X, -56, -34, 22), new("B", GameButton.Y, 10, -58, 22),
+            }, None, One("SHAKE", GameButton.R2),
+            new PadButton[] { new("−", GameButton.Select), new("HOME", GameButton.R3), new("+", GameButton.Start) }),
+        // Classic Controller, and the Pro with its shoulders the other way round.
+        1025 or 2561 => Classic(GameButton.L2, GameButton.L, GameButton.R2, GameButton.R),
+        1281 or 2817 => Classic(GameButton.L, GameButton.L2, GameButton.R, GameButton.R2),
+        _ => null, // a GameCube controller
+    };
+
+    private static PadDesign Classic(GameButton l, GameButton zl, GameButton r, GameButton zr) => new(
+        Diamond("X", "A", "B", "Y", new[] { "#666666", "#666666", "#666666", "#666666" }),
+        new PadButton[] { new("L", l), new("ZL", zl) }, new PadButton[] { new("R", r), new("ZR", zr) },
+        new PadButton[] { new("−", GameButton.Select), new("HOME", GameButton.R3), new("+", GameButton.Start) },
+        Stick: true, RightStick: true);
+
+    /// <param name="controller">The kind of controller chosen, where a console has several.</param>
+    public static PadDesign For(string system, int controller = 0) => system == "Wii" && Wii(controller) is { } wii ? wii : system switch
     {
         "NES" or "Famicom Disk System" => new(Pair("B", "A", "#C0392B"), None, None, SelectStart),
         "Game Boy" or "Game Boy Color" => new(Pair("B", "A", "#8E2C5C"), None, None, SelectStart),
@@ -102,31 +141,12 @@ public sealed record PadDesign(PadButton[] Face, PadButton[] Left, PadButton[] R
         "Sega CD" => For("Genesis"),
 
         "Virtual Boy" => new(Pair("B", "A", "#C0392B"), One("L", GameButton.L), One("R", GameButton.R), SelectStart),
-        "PC Engine" or "PC Engine CD" => new(Pair("II", "I"), None, None,
-            new PadButton[] { new("SELECT", GameButton.Select), new("RUN", GameButton.Start) }),
-        "Neo Geo" or "Neo Geo CD" => new(new PadButton[]
-            {
-                new("A", GameButton.B, -56, 30, 28, "#C0392B"), new("B", GameButton.A, -14, -8, 28, "#D9A21B"),
-                new("C", GameButton.Y, 34, -26, 28, "#2E8B57"), new("D", GameButton.X, 60, 26, 28, "#2D6CDF"),
-            }, None, None, new PadButton[] { new("SELECT", GameButton.Select), new("START", GameButton.Start) }),
-        "Neo Geo Pocket" => new(Pair("A", "B"), None, None, new PadButton[] { new("OPTION", GameButton.Start) }),
-        "WonderSwan" => new(Pair("B", "A"), None, None, new PadButton[] { new("START", GameButton.Start) }),
         "Atari 5200" => new(Pair("1", "2"), None, None,
             new PadButton[] { new("PAUSE", GameButton.Select), new("START", GameButton.Start) }, Stick: true),
         "Atari Jaguar" => new(new PadButton[]
             {
                 new("C", GameButton.Y, -54, 34, 28), new("B", GameButton.B, 2, 16, 28), new("A", GameButton.A, 56, -4, 28),
             }, None, None, new PadButton[] { new("OPTION", GameButton.Select), new("PAUSE", GameButton.Start) }),
-        "Vectrex" => new(new PadButton[]
-            {
-                new("1", GameButton.A, -60, 20, 25), new("2", GameButton.B, -18, 6, 25),
-                new("3", GameButton.X, 24, -8, 25), new("4", GameButton.Y, 62, -22, 25),
-            }, None, None, None, Stick: true),
-        "CD-i" => new(new PadButton[]
-            {
-                new("1", GameButton.B, -40, 30, 30), new("2", GameButton.A, 40, 30, 30), new("3", GameButton.X, 0, -30, 30),
-            }, None, None, None),
-        "Odyssey 2" => new(new PadButton[] { new("FIRE", GameButton.B, 10, 0, 46, "#C0392B") }, None, None, SelectStart),
 
         _ => new(Pair("B", "A"), None, None, SelectStart),
     };

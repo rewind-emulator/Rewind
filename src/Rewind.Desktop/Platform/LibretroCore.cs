@@ -1,4 +1,5 @@
 using System.IO.Compression;
+using System.Runtime.InteropServices;
 using Rewind.Core.Services;
 using Rewind.Core.Updates;
 
@@ -7,9 +8,15 @@ namespace Rewind.Desktop.Platform;
 /// <summary>A core from the libretro build server. It is loaded into Rewind.</summary>
 public sealed class LibretroCore : CoreComponent
 {
-    private const string Server = "https://buildbot.libretro.com/nightly/windows/x86_64/latest/";
+    private static readonly string Server = "https://buildbot.libretro.com/nightly/"
+        + (OperatingSystem.IsWindows() ? "windows/x86_64"
+            : OperatingSystem.IsMacOS() ? "apple/osx/" + (RuntimeInformation.ProcessArchitecture == Architecture.Arm64 ? "arm64" : "x86_64")
+            : "linux/x86_64")
+        + "/latest/";
 
-    private string FileName => $"{Key}_libretro.dll";
+    private static readonly string Extension = OperatingSystem.IsWindows() ? ".dll" : OperatingSystem.IsMacOS() ? ".dylib" : ".so";
+
+    private string FileName => $"{Key}_libretro{Extension}";
     public static string UserFolder => Path.Combine(SaveStore.Root, "cores");
     private string UserPath => Path.Combine(UserFolder, FileName);
     private string VersionPath => Path.Combine(UserFolder, Key + ".version.json");

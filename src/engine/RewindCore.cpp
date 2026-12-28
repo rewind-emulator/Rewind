@@ -13,9 +13,18 @@
 #include <lrcpp/Components.h>
 #include "DynLib.h"
 #include "HwRender.h"
+#include "HwVulkan.h"
 
+#include <chrono>
+#include <cstdarg>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
+#include <mutex>
+#ifdef __ANDROID__
+#include <android/log.h>
+#include <android/native_window.h>
+#endif
 #include <vector>
 #include <string>
 #include <fstream>
@@ -55,7 +64,20 @@ public:
     // ---- Cores that draw with the GPU ----
 
     bool setHwRender(retro_hw_render_callback* callback) override {
+        if (callback->context_type == RETRO_HW_CONTEXT_VULKAN) return vulkan.request(*callback);
         return hw.create(*callback);
+    }
+
+    // A core may offer this before or after it asks for Vulkan; it is used when the device is made.
+    bool setHwRenderContextNegotiationInterface(retro_hw_render_context_negotiation_interface const* ifc) override {
+        if (ifc == nullptr || ifc->interface_type != RETRO_HW_RENDER_CONTEXT_NEGOTIATION_INTERFACE_VULKAN) return false;
+        vulkan.setNegotiation(ifc);
+        return true;
+    }
+
+    bool getHwRenderInterface(retro_hw_render_interface const** ifc) override {
+        *ifc = vulkan.interface();
+        return *ifc != nullptr;
     }
 
     bool getPreferredHwRender(unsigned* preferred) override {
@@ -81,6 +103,17 @@ public:
         }
     }
 
+    bool onScreen = false; // the last picture went straight to the window
+    bool pending = false;  // ... and still has to be drawn on it
+    bool captured = false; // a copy of it was asked for
+
+    bool readBack() {
+        if (!(vulkan.active() ? vulkan.read(width, height, buffer) : hw.read(width, height, buffer))) return false;
+        pitch = static_cast<size_t>(width) * 4;
+        frameFormat = RETRO_PIXEL_FORMAT_XRGB8888;
+        return true;
+    }
+
     void refresh(void const* data, unsigned width, unsigned height, size_t pitch) override {
         if (data == nullptr) {
             return; // core is asking us to duplicate the previous frame; we already have it
@@ -88,6 +121,22 @@ public:
 
         if (data == RETRO_HW_FRAME_BUFFER_VALID) {
             // The picture is on the GPU: bring it back.
+            if (vulkan.active()) {
+                // Taken now: the core may reuse the image as soon as this returns.
+                this->width = width;
+                this->height = height;
+                onScreen = vulkan.hasScreen() && vulkan.present(width, height);
+                if (!onScreen) readBack();
+                return;
+            }
+            if (hw.hasScreen()) {
+                // Drawn onto the window after the core's frame is over: nothing comes back to the CPU.
+                this->width = width;
+                this->height = height;
+                onScreen = pending = true;
+                return;
+            }
+            onScreen = false;
             if (hw.read(width, height, buffer)) {
                 this->width = width;
                 this->height = height;
@@ -97,6 +146,7 @@ public:
             return;
         }
 
+        onScreen = false;
         frameFormat = pixelFormat;
 
         this->width = width;
@@ -116,6 +166,7 @@ public:
     retro_pixel_format pixelFormat = RETRO_PIXEL_FORMAT_0RGB1555; // what software frames use
     retro_pixel_format frameFormat = RETRO_PIXEL_FORMAT_0RGB1555; // what `buffer` holds
     HwRender hw;
+    HwVulkan vulkan;
 };
 
 class MemoryAudio : public lrcpp::Audio {
@@ -162,6 +213,19 @@ public:
         // there is no external device to poll here.
     }
 
+    // The kinds of controller the core offers for the first port: "id\x1fname", separated by \x1e.
+    bool setControllerInfo(retro_controller_info const* info) override {
+        controllers.clear();
+        if (info != nullptr && info[0].types != nullptr) {
+            for (unsigned i = 0; i < info[0].num_types; i++) {
+                if (info[0].types[i].desc == nullptr) continue;
+                controllers += std::to_string(info[0].types[i].id) + '\x1f' + info[0].types[i].desc + '\x1e';
+            }
+        }
+        return true;
+    }
+
+    std::string controllers;
     bool buttons[MAX_PORTS][MAX_BUTTONS] = {};
     int16_t sticks[MAX_PORTS][2][2] = {};
 };
@@ -171,13 +235,33 @@ public:
     void vprintf(retro_log_level level, char const* format, va_list args) override {
         char message[512];
         vsnprintf(message, sizeof(message), format, args);
+#ifdef __ANDROID__
+        // Everything but chatter goes to logcat: it is how a phone's problems are found.
+        if (level == RETRO_LOG_INFO) __android_log_print(ANDROID_LOG_INFO, "RewindCore", "%s", message);
+#endif
         if (level >= RETRO_LOG_WARN) {
+            std::lock_guard<std::mutex> lock(_mutex); // cores log from their own threads too
             lastError = message;
+#ifdef __ANDROID__
+            __android_log_print(ANDROID_LOG_WARN, "RewindCore", "%s", message);
+#else
             fprintf(stderr, "[core] %s", message);
+#endif
         }
     }
 
+    // A copy that a logging thread cannot change while the caller reads it.
+    char const* lastErrorCopy() {
+        std::lock_guard<std::mutex> lock(_mutex);
+        _copy = lastError;
+        return _copy.c_str();
+    }
+
     std::string lastError;
+
+private:
+    std::mutex _mutex;
+    std::string _copy;
 };
 
 // Answers the core's questions about folders and options.
@@ -192,11 +276,16 @@ public:
     }
 
     bool getVariable(retro_variable* variable) override {
-        auto const found = options.find(variable->key);
+        auto found = options.find(variable->key);
 
+        // An option the user has not set gets the default the core declared, as RetroArch answers. Cores count on
+        // it: PPSSPP makes a picture of size zero otherwise.
         if (found == options.end()) {
-            variable->value = nullptr; // not set by us: the core uses its own default
-            return false;
+            found = defaults.find(variable->key);
+            if (found == defaults.end()) {
+                variable->value = nullptr;
+                return false;
+            }
         }
 
         variable->value = found->second.c_str();
@@ -209,6 +298,35 @@ public:
         return true;
     }
 
+    // Every way a core can declare its options ends up here. Kept as text for the app: options are separated by
+    // \x1e; their fields (key, title, help, category, default, choices) by \x1f; choices by \x1d, each being
+    // value, \x1c, label.
+    bool setCoreOptionsV2Intl(retro_core_options_v2_intl const* intl) override {
+        if (intl == nullptr || intl->us == nullptr || intl->us->definitions == nullptr) return false;
+        auto const text = [](char const* s) { return std::string(s != nullptr ? s : ""); };
+        std::map<std::string, std::string> categories;
+        for (auto const* c = intl->us->categories; c != nullptr && c->key != nullptr; c++) categories[c->key] = text(c->desc);
+
+        declared.clear();
+        defaults.clear();
+        for (auto const* o = intl->us->definitions; o->key != nullptr; o++) {
+            bool const grouped = o->category_key != nullptr && categories.count(o->category_key) != 0;
+            defaults[o->key] = text(o->default_value != nullptr ? o->default_value : o->values[0].value);
+            declared += text(o->key) + '\x1f' + text(grouped && o->desc_categorized ? o->desc_categorized : o->desc) + '\x1f'
+                + text(grouped && o->info_categorized ? o->info_categorized : o->info) + '\x1f'
+                + (grouped ? categories[o->category_key] : std::string()) + '\x1f'
+                + text(o->default_value != nullptr ? o->default_value : o->values[0].value) + '\x1f';
+            for (size_t i = 0; i < RETRO_NUM_CORE_OPTION_VALUES_MAX && o->values[i].value != nullptr; i++) {
+                declared += text(o->values[i].value) + '\x1c'
+                    + text(o->values[i].label != nullptr ? o->values[i].label : o->values[i].value) + '\x1d';
+            }
+            declared += '\x1e';
+        }
+        return true;
+    }
+
+    std::string declared;
+    std::map<std::string, std::string> defaults;
     std::string systemDirectory;
     std::string saveDirectory;
     std::map<std::string, std::string> options;
@@ -226,7 +344,53 @@ private:
 // Everything one loaded game needs, bundled together behind one opaque handle
 // ---------------------------------------------------------------------------
 
+// The disc drive of a console that has one: the core hands over how to work it.
+class DiscDrive : public lrcpp::DiskControl {
+public:
+    bool setDiskControlInterface(retro_disk_control_callback const* ifc) override {
+        if (ifc == nullptr) calls = {};
+        else calls = *ifc;
+        return true;
+    }
+
+    bool setDiskControlExtInterface(retro_disk_control_ext_callback const* ifc) override {
+        if (ifc == nullptr) { calls = {}; return true; }
+        // The longer interface begins with the same seven calls.
+        calls = *reinterpret_cast<retro_disk_control_callback const*>(ifc);
+        return true;
+    }
+
+    bool usable() const {
+        return calls.set_eject_state && calls.get_image_index && calls.set_image_index && calls.get_num_images;
+    }
+
+    // A disc is changed the way a person does it: tray out, other disc, tray in.
+    bool insert(unsigned index) {
+        if (!usable() || !calls.set_eject_state(true)) return false;
+        bool const changed = calls.set_image_index(index);
+        return calls.set_eject_state(false) && changed;
+    }
+
+    // Puts one more disc image in the core's list. Returns its place, or -1.
+    int add(char const* path) {
+        if (!usable() || !calls.add_image_index || !calls.replace_image_index || !calls.set_eject_state(true)) return -1;
+        int added = -1;
+        if (calls.add_image_index()) {
+            unsigned const at = calls.get_num_images() - 1;
+            retro_game_info info{};
+            info.path = path;
+            if (calls.replace_image_index(at, &info)) added = static_cast<int>(at);
+        }
+        calls.set_eject_state(false);
+        return added;
+    }
+
+    retro_disk_control_callback calls{};
+};
+
 struct RewindContext {
+    DiscDrive discs;
+    bool hasRun = false; // a frame has been run since the game was loaded
     DynLib dynlib;
     lrcpp::Core core{};
     lrcpp::Frontend frontend;
@@ -240,6 +404,12 @@ struct RewindContext {
 
     bool coreLoaded = false;
     bool gameLoaded = false;
+#ifdef __ANDROID__
+    int statRuns = 0;
+    double statCore = 0, statShow = 0; // milliseconds
+    size_t statAudio = 0;
+    std::chrono::steady_clock::time_point statStart = std::chrono::steady_clock::now();
+#endif
 };
 
 // The core .dll only exposes plain C functions like "retro_init", "retro_run",
@@ -288,6 +458,15 @@ bool loadCoreFunctions(DynLib& dynlib, lrcpp::Core& core) {
     return true;
 }
 
+// Cores such as PPSSPP and ARMSX2 log from their own threads at any time. lrcpp finds the session for such a
+// call through a "current frontend" that it clears again after each of its calls, so the logger found nothing
+// and the app crashed. Making ours current before every call means that is what lrcpp puts back.
+RewindContext* enter(void* handle) {
+    RewindContext* const ctx = static_cast<RewindContext*>(handle);
+    if (ctx != nullptr) lrcpp::Frontend::setCurrent(&ctx->frontend);
+    return ctx;
+}
+
 } // anonymous namespace
 
 // ---------------------------------------------------------------------------
@@ -331,8 +510,9 @@ REWIND_API void* Rewind_Create() {
     ctx->frontend.setVideo(&ctx->video);
     ctx->frontend.setAudio(&ctx->audio);
     ctx->frontend.setInput(&ctx->input);
+    ctx->frontend.setDiskControl(&ctx->discs);
 
-    return ctx;
+    return enter(ctx);
 }
 
 // Every function below starts the same way: turn the raw "handle" (void*)
@@ -342,35 +522,41 @@ REWIND_API void* Rewind_Create() {
 REWIND_API void Rewind_UnloadGame(void* handle);
 
 REWIND_API void Rewind_Destroy(void* handle) {
-    RewindContext* ctx = static_cast<RewindContext*>(handle);
+    RewindContext* ctx = enter(handle);
     if (ctx == nullptr) return;
 
     Rewind_UnloadGame(handle);
     if (ctx->coreLoaded) ctx->frontend.unset();
 
+    // Unload the core while its logger is still there. Some cores (ARMSX2) log from their static destructors, which
+    // run inside dlclose; left to the context's own destructor, the logger is gone by then and the app crashes.
+    lrcpp::Frontend::setCurrent(&ctx->frontend);
+    ctx->dynlib.unload();
+
+    lrcpp::Frontend::setCurrent(nullptr);
     delete ctx;
 }
 
 // Call before Rewind_LoadCore: cores ask for these folders while starting up.
 REWIND_API void Rewind_SetDirectories(void* handle, char const* systemDirectory, char const* saveDirectory) {
-    RewindContext* ctx = static_cast<RewindContext*>(handle);
+    RewindContext* ctx = enter(handle);
     ctx->config.systemDirectory = systemDirectory ? systemDirectory : "";
     ctx->config.saveDirectory = saveDirectory ? saveDirectory : "";
 }
 
 REWIND_API void Rewind_SetOption(void* handle, char const* key, char const* value) {
-    RewindContext* ctx = static_cast<RewindContext*>(handle);
+    RewindContext* ctx = enter(handle);
     ctx->config.options[key] = value;
     ctx->config.optionsChanged = true;
 }
 
 REWIND_API char const* Rewind_GetLastError(void* handle) {
-    RewindContext* ctx = static_cast<RewindContext*>(handle);
-    return ctx->logger.lastError.c_str();
+    RewindContext* ctx = enter(handle);
+    return ctx->logger.lastErrorCopy();
 }
 
 REWIND_API bool Rewind_LoadCore(void* handle, char const* corePath) {
-    RewindContext* ctx = static_cast<RewindContext*>(handle);
+    RewindContext* ctx = enter(handle);
 
     if (ctx->coreLoaded) {
         ctx->logger.lastError = "A core is already loaded in this session";
@@ -397,17 +583,26 @@ REWIND_API bool Rewind_LoadCore(void* handle, char const* corePath) {
 }
 
 REWIND_API void Rewind_UnloadGame(void* handle) {
-    RewindContext* ctx = static_cast<RewindContext*>(handle);
+    RewindContext* ctx = enter(handle);
     if (!ctx->gameLoaded) return;
 
     if (ctx->video.hw.active()) {
         ctx->video.hw.makeCurrent();
+        // PPSSPP finishes starting in its first frame, and crashes if unloaded half started.
+        if (!ctx->hasRun) ctx->frontend.run();
         callIntoCore(ctx, [ctx] { ctx->video.hw.contextDestroy(); });
+    }
+    else if (ctx->video.vulkan.active()) {
+        if (!ctx->hasRun) ctx->frontend.run();
+        callIntoCore(ctx, [ctx] { ctx->video.vulkan.contextDestroy(); });
     }
 
     ctx->frontend.unloadGame();
     ctx->video.hw.destroy();
+    ctx->video.vulkan.destroy();
     ctx->gameLoaded = false;
+    ctx->video.onScreen = ctx->video.pending = ctx->video.captured = false;
+    ctx->hasRun = false;
     ctx->video.buffer.clear();
     ctx->audio.buffer.clear();
     ctx->content.clear();
@@ -415,11 +610,12 @@ REWIND_API void Rewind_UnloadGame(void* handle) {
 
 static bool loadFailed(RewindContext* ctx) {
     ctx->video.hw.destroy();
+    ctx->video.vulkan.destroy();
     return false;
 }
 
 REWIND_API bool Rewind_LoadGame(void* handle, char const* gamePath) {
-    RewindContext* ctx = static_cast<RewindContext*>(handle);
+    RewindContext* ctx = enter(handle);
     if (!ctx->coreLoaded) return false;
     Rewind_UnloadGame(handle);
 
@@ -456,19 +652,32 @@ REWIND_API bool Rewind_LoadGame(void* handle, char const* gamePath) {
         callIntoCore(ctx, [ctx] { ctx->video.hw.contextReset(); });
     }
 
+    // Vulkan: the device is made now that the core has said how it wants it.
+    if (ctx->video.vulkan.requested()) {
+        bool started = false;
+        callIntoCore(ctx, [ctx, &started] { started = ctx->video.vulkan.start(); });
+        if (!started) {
+            ctx->logger.lastError = "Could not start Vulkan";
+            ctx->frontend.unloadGame();
+            ctx->video.vulkan.destroy();
+            return false;
+        }
+        callIntoCore(ctx, [ctx] { ctx->video.vulkan.contextReset(); });
+    }
+
     ctx->gameLoaded = true;
     return true;
 }
 
 REWIND_API bool Rewind_Reset(void* handle) {
-    RewindContext* ctx = static_cast<RewindContext*>(handle);
+    RewindContext* ctx = enter(handle);
     ctx->video.hw.makeCurrent();
     return ctx->gameLoaded && ctx->frontend.reset();
 }
 
 // The strings belong to the core and stay valid while it is loaded.
 REWIND_API bool Rewind_GetSystemInfo(void* handle, char const** name, char const** version, char const** extensions, bool* needFullPath) {
-    RewindContext* ctx = static_cast<RewindContext*>(handle);
+    RewindContext* ctx = enter(handle);
     retro_system_info info{};
     if (!ctx->coreLoaded || !ctx->frontend.getSystemInfo(&info)) return false;
 
@@ -480,7 +689,7 @@ REWIND_API bool Rewind_GetSystemInfo(void* handle, char const** name, char const
 }
 
 REWIND_API bool Rewind_GetAvInfo(void* handle, int* width, int* height, double* aspectRatio, double* fps, double* sampleRate) {
-    RewindContext* ctx = static_cast<RewindContext*>(handle);
+    RewindContext* ctx = enter(handle);
     if (!ctx->gameLoaded) return false;
 
     retro_system_av_info const& av = ctx->video.avInfo;
@@ -495,43 +704,71 @@ REWIND_API bool Rewind_GetAvInfo(void* handle, int* width, int* height, double* 
 
 // 0 = NTSC, 1 = PAL, -1 = no game
 REWIND_API int Rewind_GetRegion(void* handle) {
-    RewindContext* ctx = static_cast<RewindContext*>(handle);
+    RewindContext* ctx = enter(handle);
     unsigned region = 0;
     return ctx->gameLoaded && ctx->frontend.getRegion(&region) ? static_cast<int>(region) : -1;
+}
+
+// Whether cores can be offered Vulkan on this machine.
+REWIND_API bool Rewind_HasVulkan() {
+    return HwVulkan::available();
 }
 
 // ---- Save states ----------------------------------------------------------
 
 REWIND_API int Rewind_GetStateSize(void* handle) {
-    RewindContext* ctx = static_cast<RewindContext*>(handle);
+    RewindContext* ctx = enter(handle);
     size_t size = 0;
     if (!ctx->gameLoaded || !ctx->frontend.serializeSize(&size, RETRO_SAVESTATE_CONTEXT_NORMAL)) return 0;
     return static_cast<int>(size);
 }
 
 REWIND_API bool Rewind_SaveState(void* handle, uint8_t* buffer, int size) {
-    RewindContext* ctx = static_cast<RewindContext*>(handle);
+    RewindContext* ctx = enter(handle);
     ctx->video.hw.makeCurrent();
     return ctx->gameLoaded && size > 0 && ctx->frontend.serialize(buffer, size, RETRO_SAVESTATE_CONTEXT_NORMAL);
 }
 
 REWIND_API bool Rewind_LoadState(void* handle, uint8_t const* buffer, int size) {
-    RewindContext* ctx = static_cast<RewindContext*>(handle);
+    RewindContext* ctx = enter(handle);
     ctx->video.hw.makeCurrent();
     return ctx->gameLoaded && size > 0 && ctx->frontend.unserialize(buffer, size);
+}
+
+// ---- Discs ---------------------------------------------------------------
+
+REWIND_API int Rewind_GetDiscCount(void* handle) {
+    RewindContext* ctx = enter(handle);
+    return ctx->gameLoaded && ctx->discs.usable() ? static_cast<int>(ctx->discs.calls.get_num_images()) : 0;
+}
+
+REWIND_API int Rewind_GetDisc(void* handle) {
+    RewindContext* ctx = enter(handle);
+    return ctx->gameLoaded && ctx->discs.usable() ? static_cast<int>(ctx->discs.calls.get_image_index()) : -1;
+}
+
+REWIND_API bool Rewind_InsertDisc(void* handle, int index) {
+    RewindContext* ctx = enter(handle);
+    return ctx->gameLoaded && index >= 0 && ctx->discs.insert(static_cast<unsigned>(index));
+}
+
+// Adds a disc image the core did not know about. Returns its place in the list, or -1.
+REWIND_API int Rewind_AddDisc(void* handle, char const* path) {
+    RewindContext* ctx = enter(handle);
+    return ctx->gameLoaded && path != nullptr ? ctx->discs.add(path) : -1;
 }
 
 // ---- Core memory (0 = battery save RAM, 1 = real time clock) --------------
 
 REWIND_API int Rewind_GetMemorySize(void* handle, int id) {
-    RewindContext* ctx = static_cast<RewindContext*>(handle);
+    RewindContext* ctx = enter(handle);
     size_t size = 0;
     if (!ctx->gameLoaded || !ctx->frontend.getMemorySize(id, &size)) return 0;
     return static_cast<int>(size);
 }
 
 REWIND_API bool Rewind_ReadMemory(void* handle, int id, uint8_t* buffer, int size) {
-    RewindContext* ctx = static_cast<RewindContext*>(handle);
+    RewindContext* ctx = enter(handle);
     void* data = nullptr;
     int const available = Rewind_GetMemorySize(handle, id);
     if (size <= 0 || size > available || !ctx->frontend.getMemoryData(id, &data) || data == nullptr) return false;
@@ -540,7 +777,7 @@ REWIND_API bool Rewind_ReadMemory(void* handle, int id, uint8_t* buffer, int siz
 }
 
 REWIND_API bool Rewind_WriteMemory(void* handle, int id, uint8_t const* buffer, int size) {
-    RewindContext* ctx = static_cast<RewindContext*>(handle);
+    RewindContext* ctx = enter(handle);
     void* data = nullptr;
     int const available = Rewind_GetMemorySize(handle, id);
     if (size <= 0 || size > available || !ctx->frontend.getMemoryData(id, &data) || data == nullptr) return false;
@@ -551,34 +788,73 @@ REWIND_API bool Rewind_WriteMemory(void* handle, int id, uint8_t const* buffer, 
 // ---- Cheats ---------------------------------------------------------------
 
 REWIND_API bool Rewind_CheatReset(void* handle) {
-    RewindContext* ctx = static_cast<RewindContext*>(handle);
+    RewindContext* ctx = enter(handle);
     return ctx->gameLoaded && ctx->frontend.cheatReset();
 }
 
 REWIND_API bool Rewind_CheatSet(void* handle, int index, bool enabled, char const* code) {
-    RewindContext* ctx = static_cast<RewindContext*>(handle);
+    RewindContext* ctx = enter(handle);
     return ctx->gameLoaded && ctx->frontend.cheatSet(index, enabled, code);
 }
 
 // ---- Controllers ----------------------------------------------------------
 
 REWIND_API bool Rewind_SetControllerDevice(void* handle, int port, int device) {
-    RewindContext* ctx = static_cast<RewindContext*>(handle);
+    RewindContext* ctx = enter(handle);
     return ctx->gameLoaded && ctx->frontend.setControllerPortDevice(port, device);
 }
 
 REWIND_API bool Rewind_RunFrame(void* handle) {
-    RewindContext* ctx = static_cast<RewindContext*>(handle);
+    RewindContext* ctx = enter(handle);
     ctx->audio.buffer.clear(); // keep only this frame's audio around
     ctx->video.hw.makeCurrent();
-    return ctx->frontend.run();
+    ctx->video.captured = false;
+    auto const started = std::chrono::steady_clock::now();
+    bool const ran = ctx->frontend.run();
+    ctx->video.vulkan.flush();
+    auto const drawn = std::chrono::steady_clock::now();
+    if (ctx->video.pending) {
+        ctx->video.pending = false;
+        // Should the window refuse, the picture takes the slow way through memory.
+        if (!ctx->video.hw.present(ctx->video.width, ctx->video.height)) ctx->video.readBack();
+    }
+    ctx->hasRun = true;
+#ifdef __ANDROID__
+    // Speed, every few seconds: frames run per second against what the game asks for.
+    ctx->statRuns++;
+    ctx->statCore += std::chrono::duration<double, std::milli>(drawn - started).count();
+    ctx->statShow += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - drawn).count();
+    ctx->statAudio += ctx->audio.buffer.size() / 2;
+    auto const now = std::chrono::steady_clock::now();
+    double const seconds = std::chrono::duration<double>(now - ctx->statStart).count();
+    if (seconds >= 5) {
+        __android_log_print(ANDROID_LOG_INFO, "RewindStats", "%.1f fps of %.2f, audio %.0f of %.0f Hz, picture %ux%u%s%s, core %.1f ms, screen %.1f ms a frame",
+            ctx->statRuns / seconds, ctx->video.avInfo.timing.fps, ctx->statAudio / seconds,
+            ctx->video.avInfo.timing.sample_rate, ctx->video.width, ctx->video.height, ctx->video.vulkan.active() ? " (Vulkan)" : ctx->video.hw.active() ? " (GPU)" : "",
+            ctx->video.onScreen ? " direct" : "", ctx->statCore / ctx->statRuns, ctx->statShow / ctx->statRuns);
+        ctx->statCore = ctx->statShow = 0;
+        ctx->statRuns = 0;
+        ctx->statAudio = 0;
+        ctx->statStart = now;
+    }
+#endif
+    return ran;
+}
+
+REWIND_API char const* Rewind_GetControllers(void* handle) {
+    return enter(handle)->input.controllers.c_str();
+}
+
+// Valid until the next call. Filled once the core is loaded (a few cores add more when the game loads).
+REWIND_API char const* Rewind_GetOptions(void* handle) {
+    return enter(handle)->config.declared.c_str();
 }
 
 REWIND_API bool Rewind_GetVideoFrame(void* handle, uint8_t const** data, int* width, int* height, int* pitch, int* pixelFormat) {
-    RewindContext* ctx = static_cast<RewindContext*>(handle);
+    RewindContext* ctx = enter(handle);
     MemoryVideo const& v = ctx->video;
 
-    if (v.buffer.empty()) {
+    if (v.buffer.empty() || (v.onScreen && !v.captured)) {
         return false;
     }
 
@@ -590,8 +866,42 @@ REWIND_API bool Rewind_GetVideoFrame(void* handle, uint8_t const** data, int* wi
     return true;
 }
 
+// The window GPU cores draw on: an ANativeWindow reference the engine takes over, or null.
+REWIND_API void Rewind_SetWindow(void* handle, void* window) {
+    RewindContext* ctx = enter(handle);
+    // Either may end up drawing this game, so each holds the window (and releases its own reference).
+#ifdef __ANDROID__
+    if (window != nullptr) ANativeWindow_acquire(static_cast<ANativeWindow*>(window));
+#endif
+    ctx->video.vulkan.setScreen(window);
+    ctx->video.hw.setScreen(window);
+    ctx->video.hw.makeCurrent();
+    // The last picture again, so that a paused game is not left black.
+    if (window != nullptr && ctx->video.onScreen) {
+        if (ctx->video.vulkan.active()) ctx->video.vulkan.present(ctx->video.width, ctx->video.height);
+        else ctx->video.hw.present(ctx->video.width, ctx->video.height);
+    }
+}
+
+// True when the last picture went straight to the window.
+REWIND_API bool Rewind_GetScreenFrame(void* handle, int* width, int* height) {
+    MemoryVideo const& v = enter(handle)->video;
+    *width = static_cast<int>(v.width);
+    *height = static_cast<int>(v.height);
+    return v.onScreen;
+}
+
+// Brings the picture on the window back to memory, for a screenshot: Rewind_GetVideoFrame then has it.
+REWIND_API bool Rewind_Capture(void* handle) {
+    RewindContext* ctx = enter(handle);
+    if (!ctx->video.onScreen) return !ctx->video.buffer.empty();
+    ctx->video.hw.makeCurrent();
+    ctx->video.captured = ctx->video.readBack();
+    return ctx->video.captured;
+}
+
 REWIND_API bool Rewind_GetAudioFrames(void* handle, int16_t const** data, int* frameCount) {
-    RewindContext* ctx = static_cast<RewindContext*>(handle);
+    RewindContext* ctx = enter(handle);
     MemoryAudio const& a = ctx->audio;
 
     *data = a.buffer.data();
@@ -600,7 +910,7 @@ REWIND_API bool Rewind_GetAudioFrames(void* handle, int16_t const** data, int* f
 }
 
 REWIND_API void Rewind_SetButton(void* handle, int port, int buttonId, bool pressed) {
-    RewindContext* ctx = static_cast<RewindContext*>(handle);
+    RewindContext* ctx = enter(handle);
     if (port < 0 || port >= (int)MemoryInput::MAX_PORTS) return;
     if (buttonId < 0 || buttonId >= (int)MemoryInput::MAX_BUTTONS) return;
     ctx->input.buttons[port][buttonId] = pressed;
@@ -608,7 +918,7 @@ REWIND_API void Rewind_SetButton(void* handle, int port, int buttonId, bool pres
 
 // stick: 0 = left, 1 = right. x and y run from -32767 to 32767; y grows downwards.
 REWIND_API void Rewind_SetAnalog(void* handle, int port, int stick, int x, int y) {
-    RewindContext* ctx = static_cast<RewindContext*>(handle);
+    RewindContext* ctx = enter(handle);
     if (port < 0 || port >= (int)MemoryInput::MAX_PORTS || stick < 0 || stick > 1) return;
     ctx->input.sticks[port][stick][0] = static_cast<int16_t>(x);
     ctx->input.sticks[port][stick][1] = static_cast<int16_t>(y);

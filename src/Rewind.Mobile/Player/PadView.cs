@@ -2,6 +2,7 @@ using Android.Content;
 using Android.Graphics;
 using Android.Views;
 using Paint = Android.Graphics.Paint;
+using RectF = Android.Graphics.RectF;
 using View = Android.Views.View;
 using Rewind.Core.Emulation;
 using Rewind.Core.Input;
@@ -17,26 +18,217 @@ public sealed class PadView : View
 {
     private enum Kind { Button, Dpad, Stick, RightStick, Menu }
 
-    private sealed record Control(Kind Kind, float X, float Y, float Radius, string Label = "", GameButton Button = default, string? Color = null);
+    private sealed record Control(Kind Kind, float X, float Y, float Radius, string Label = "", GameButton Button = default, string? Color = null,
+        bool Face = false, float Wide = 0, float Tall = 0); // Wide and Tall are half sizes; 0 means round
 
-    private readonly PadDesign _design;
+    private PadDesign _design;
+    private readonly string _system;
     private readonly AppSettings _settings;
     private readonly AndroidGamepads _pads;
     private readonly Action _menu;
     private readonly Paint _fill = new(PaintFlags.AntiAlias);
     private readonly Paint _text = new(PaintFlags.AntiAlias);
     private readonly List<Control> _controls = new();
+    private readonly bool _playStation;
+    private readonly Paint _ring = new(PaintFlags.AntiAlias);
+    private readonly Dictionary<string, Bitmap?> _pictures = new();
+    private readonly Paint _image = new(PaintFlags.AntiAlias | PaintFlags.FilterBitmap);
     private PadState _state;
     private int _down; // as touched, C buttons included
+    // Which finger holds which stick or d-pad. It keeps it, wherever it goes, until it is lifted.
+    private readonly Dictionary<int, Control> _held = new();
 
-    /// <summary>Hidden while a real controller is connected; the menu button stays.</summary>
-    public bool ShowsControls { get; set; } = true;
+    // The user's own arrangement: how far each control was moved, as parts of the screen, and how much it was
+    // resized. Kept for every game of the console, or for one game; upright and flat apart.
+    private readonly record struct Change(float X, float Y, float Size);
 
-    public PadView(Context context, string system, AppSettings settings, AndroidGamepads pads, Action menu) : base(context)
+    private readonly Dictionary<string, Change> _changes = new();
+    private readonly List<Control> _defaults = new();
+    private string _consoleScope = "";
+    private readonly string _gameScope;
+    private bool _editing, _thisGameOnly;
+    private int _chosen = -1, _dragger = -1;
+    private float _grabX, _grabY;
+
+    private string LayoutKey => Height > Width ? "rewind_pad_upright" : "rewind_pad_flat";
+
+    private static string Id(Control c) => c.Kind == Kind.Button ? c.Label : "#" + c.Kind;
+
+    /// <summary>Fingers move the controls about, and the game hears nothing.</summary>
+    public bool Editing
     {
-        (_design, _settings, _pads, _menu) = (PadDesign.For(system), settings, pads, menu);
+        get => _editing;
+        set
+        {
+            _editing = value;
+            _chosen = _dragger = -1;
+            Release();
+            Invalidate();
+        }
+    }
+
+    /// <summary>Whether the arrangement is this game's own.</summary>
+    public bool ThisGameOnly
+    {
+        get => _thisGameOnly;
+        set
+        {
+            _thisGameOnly = value;
+            if (!value) OptionStore.Set(_gameScope, LayoutKey, null);
+            Keep();
+        }
+    }
+
+    /// <summary>Makes the chosen control larger or smaller.</summary>
+    public void Resize(float by)
+    {
+        if (_chosen < 0) return;
+        var id = Id(_controls[_chosen]);
+        var change = _changes.GetValueOrDefault(id, new(0, 0, 1));
+        _changes[id] = change with { Size = Math.Clamp(change.Size + by, 0.6f, 2f) };
+        _controls[_chosen] = Changed(_defaults[_chosen]);
+        Keep();
+        Invalidate();
+    }
+
+    /// <summary>Back to how it was: a game's own goes back to the console's, the console's to the app's.</summary>
+    public void ResetLayout()
+    {
+        OptionStore.Set(_thisGameOnly ? _gameScope : _consoleScope, LayoutKey, null);
+        Arrange(Width, Height);
+        Invalidate();
+    }
+
+    private void Keep()
+    {
+        var culture = System.Globalization.CultureInfo.InvariantCulture;
+        OptionStore.Set(_thisGameOnly ? _gameScope : _consoleScope, LayoutKey,
+            string.Join('|', _changes.Select(c => string.Create(culture, $"{c.Key}={c.Value.X},{c.Value.Y},{c.Value.Size}"))));
+    }
+
+    private void LoadChanges()
+    {
+        _changes.Clear();
+        var own = OptionStore.Get(_gameScope, LayoutKey);
+        _thisGameOnly = own is not null;
+        var culture = System.Globalization.CultureInfo.InvariantCulture;
+        foreach (var part in (own ?? OptionStore.Get(_consoleScope, LayoutKey) ?? "").Split('|', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var at = part.LastIndexOf('=');
+            var n = part[(at + 1)..].Split(',');
+            if (at > 0 && n.Length == 3 && float.TryParse(n[0], culture, out var x) && float.TryParse(n[1], culture, out var y)
+                && float.TryParse(n[2], culture, out var size)) _changes[part[..at]] = new(x, y, size);
+        }
+    }
+
+    private Control Changed(Control c) => _changes.TryGetValue(Id(c), out var change)
+        ? c with
+        {
+            X = Math.Clamp(c.X + change.X * Width, 0, Width), Y = Math.Clamp(c.Y + change.Y * Height, 0, Height),
+            Radius = c.Radius * change.Size, Wide = c.Wide * change.Size, Tall = c.Tall * change.Size,
+        }
+        : c;
+
+    private void Edit(MotionEvent e)
+    {
+        var action = e.ActionMasked;
+        if (action == MotionEventActions.Down)
+        {
+            float x = e.GetX(), y = e.GetY();
+            float Away(int i) => MathF.Sqrt((x - _controls[i].X) * (x - _controls[i].X) + (y - _controls[i].Y) * (y - _controls[i].Y));
+            var under = Enumerable.Range(0, _controls.Count)
+                .Where(i => Near(_controls[i], x, y)).OrderBy(Away).DefaultIfEmpty(-1).First();
+            _dragger = under < 0 ? -1 : e.GetPointerId(0);
+            if (under >= 0) (_chosen, _grabX, _grabY) = (under, x - _controls[under].X, y - _controls[under].Y);
+        }
+        var finger = _dragger < 0 ? -1 : e.FindPointerIndex(_dragger);
+        if (action == MotionEventActions.Move && finger >= 0)
+        {
+            var home = _defaults[_chosen];
+            var id = Id(home);
+            var x = Math.Clamp(e.GetX(finger) - _grabX, 0, Width);
+            var y = Math.Clamp(e.GetY(finger) - _grabY, 0, Height);
+            _changes[id] = _changes.GetValueOrDefault(id, new(0, 0, 1)) with { X = (x - home.X) / Width, Y = (y - home.Y) / Height };
+            _controls[_chosen] = Changed(home);
+        }
+        if (action is MotionEventActions.Up or MotionEventActions.Cancel
+            || action == MotionEventActions.PointerUp && e.GetPointerId(e.ActionIndex) == _dragger)
+        {
+            if (_dragger >= 0) Keep();
+            _dragger = -1;
+        }
+        Invalidate();
+    }
+
+    // Nothing stays pressed under a pad that has gone, or is being rearranged.
+    private void Release()
+    {
+        _held.Clear();
+        _down = 0;
+        _state = default;
+        _pads.Touch(default);
+    }
+
+    private bool _shows = true;
+
+    // With a real controller the screen stays clear: a touch brings the menu button up for a moment.
+    private bool _peek;
+    private Java.Lang.Runnable? _hidePeek;
+
+    private bool MenuShown => _shows || _peek;
+
+    private void Peek()
+    {
+        _hidePeek ??= new Java.Lang.Runnable(() => { _peek = false; Invalidate(); });
+        RemoveCallbacks(_hidePeek);
+        _peek = true;
+        PostDelayed(_hidePeek, 3000);
+        Invalidate();
+    }
+
+    /// <summary>Hidden while a real controller is connected, the menu button too.</summary>
+    public bool ShowsControls
+    {
+        get => _shows;
+        set
+        {
+            if (_shows == value) return;
+            _shows = value;
+            _peek = false;
+            Release();
+            Invalidate();
+        }
+    }
+
+    public PadView(Context context, string system, string gameId, int controller, AppSettings settings, AndroidGamepads pads, Action menu) : base(context)
+    {
+        (_system, _gameScope) = (system, OptionStore.GameScope(gameId));
+        (_settings, _pads, _menu) = (settings, pads, menu);
+        Use(controller);
+        _playStation = system.StartsWith("PlayStation") || system == "PSP";
+        _ring.SetStyle(Paint.Style.Stroke);
+        _ring.Color = Android.Graphics.Color.White;
         _text.TextAlign = Paint.Align.Center;
+        if (Theme.Pixel) _text.SetTypeface(Typeface.CreateFromAsset(context.Assets, Theme.PixelFile));
         _text.Color = Android.Graphics.Color.White;
+    }
+
+    /// <summary>Shows the buttons of this kind of controller.</summary>
+    [System.Diagnostics.CodeAnalysis.MemberNotNull(nameof(_design))]
+    public void Use(int controller)
+    {
+        _design = PadDesign.For(_system, controller);
+        // Each kind of Wii controller has its own arrangement.
+        _consoleScope = "pad:" + _system + (_system == "Wii" ? ":" + controller : "");
+        Release();
+        Rebuild();
+    }
+
+    /// <summary>Applies a changed size or opacity.</summary>
+    public void Rebuild()
+    {
+        Arrange(Width, Height);
+        Invalidate();
     }
 
     protected override void OnSizeChanged(int w, int h, int oldw, int oldh)
@@ -45,38 +237,65 @@ public sealed class PadView : View
         Arrange(w, h);
     }
 
-    // Two arrangements, upright and flat, measured in dp from the edges.
+    // Two arrangements, upright and flat, in dp. Each side is one column: shoulders, then the d-pad or the action
+    // buttons, then a stick towards the middle. The small buttons share one row at the bottom.
     private void Arrange(int width, int height)
     {
         _controls.Clear();
-        var u = Resources!.DisplayMetrics!.Density * (float)_settings.TouchScale;
+        _held.Clear();
+        if (width == 0 || height == 0) return;
+        var density = Resources!.DisplayMetrics!.Density;
         var upright = height > width;
-        var centre = height - (upright ? 190 : 125) * u;
-        float left = 92 * u, right = width - 92 * u;
+        // Shrunk on small screens, where the chosen size would make the groups run into each other.
+        var fits = upright ? Math.Min(width / (393f * density), height / (800f * density))
+            : Math.Min(width / (800f * density), height / (390f * density));
+        var u = density * Math.Min((float)_settings.TouchScale, fits * 1.1f);
+        float w = width / u, h = height / u;
+        var sticks = _design.Stick;
 
-        _controls.Add(new(_design.Stick ? Kind.Stick : Kind.Dpad, left, centre, 76 * u));
-        // A console with a stick has a d-pad too: smaller, above it when upright, beside it when flat.
-        if (_design.Stick)
-            _controls.Add(upright ? new(Kind.Dpad, left + 45 * u, centre - 122 * u, 44 * u)
-                : new(Kind.Dpad, left + 150 * u, height - 62 * u, 48 * u));
-        if (_design.RightStick)
-            _controls.Add(upright ? new(Kind.RightStick, right - 45 * u, centre - 122 * u, 44 * u)
-                : new(Kind.RightStick, right - 150 * u, height - 62 * u, 48 * u));
+        void Add(Kind kind, float x, float y, float radius) => _controls.Add(new(kind, x * u, y * u, radius * u));
+        void Pill(PadButton b, float x, float y, float wide, float tall)
+            => _controls.Add(new(Kind.Button, x * u, y * u, tall * u, b.Label, b.Button, Wide: wide * u, Tall: tall * u));
+
+        var edge = upright ? 100f : 108f; // from a side to the middle of its group
+        var main = upright ? h - (sticks ? 272 : 200) : sticks ? h * 0.44f : h - 140;
+        var low = upright ? h - 130 : h - 72;
+        var inward = upright ? 10f : 116f;
+
+        // The console's own order: the stick comes first, except on PlayStation and PSP.
+        var stickOnTop = sticks && !_playStation;
+        if (!sticks) Add(Kind.Dpad, edge, main, 72);
+        else if (stickOnTop)
+        {
+            Add(Kind.Stick, edge, main, 66);
+            Add(Kind.Dpad, edge + inward, low, 50);
+        }
+        else
+        {
+            Add(Kind.Dpad, edge, main, 72);
+            Add(Kind.Stick, edge + inward, low, 56);
+        }
+        if (_design.RightStick) Add(Kind.RightStick, w - edge - inward, low, 56);
+
         foreach (var b in _design.Face)
-            _controls.Add(new(Kind.Button, right + b.X * u, centre + b.Y * u, b.Radius * u, b.Label, b.Button, b.Color));
+            _controls.Add(new(Kind.Button, (w - edge + b.X) * u, (main + b.Y) * u, b.Radius * u, b.Label, b.Button, b.Color, Face: true));
 
-        var shoulders = centre - (_design.Stick && upright ? 205 : 128) * u;
-        for (var i = 0; i < _design.Left.Length; i++)
-            _controls.Add(new(Kind.Button, (44 + i * 62) * u, shoulders, 27 * u, _design.Left[i].Label, _design.Left[i].Button));
-        for (var i = 0; i < _design.Right.Length; i++)
-            _controls.Add(new(Kind.Button, width - (44 + i * 62) * u, shoulders, 27 * u, _design.Right[i].Label, _design.Right[i].Button));
+        // Two shoulders a side at the top; a third (the stick clicks) goes down with the small buttons.
+        var top = upright ? Math.Max(h * 0.5f + 30, main - 130) : 36;
+        for (var i = 0; i < Math.Min(2, _design.Left.Length); i++) Pill(_design.Left[i], 50 + i * 74, top, 33, 19);
+        for (var i = 0; i < Math.Min(2, _design.Right.Length); i++) Pill(_design.Right[i], w - 50 - i * 74, top, 33, 19);
 
-        var count = _design.Middle.Length;
-        for (var i = 0; i < count; i++)
-            _controls.Add(new(Kind.Button, width / 2f + (i - (count - 1) / 2f) * 62 * u, height - 38 * u, 25 * u,
-                _design.Middle[i].Label, _design.Middle[i].Button));
+        var row = _design.Left.Skip(2).Concat(_design.Middle).Concat(_design.Right.Skip(2)).ToList();
+        var bottom = upright ? h - (sticks ? 38 : 70) : h - 28;
+        for (var i = 0; i < row.Count; i++) Pill(row[i], w / 2 + (i - (row.Count - 1) / 2f) * 68, bottom, 30, 16);
 
-        _controls.Add(new(Kind.Menu, width / 2f, upright ? height - 92 * u : 30 * u, 22 * u, "☰"));
+        Add(Kind.Menu, w / 2, upright ? top : 30, 18);
+
+        _defaults.Clear();
+        _defaults.AddRange(_controls);
+        _chosen = _dragger = -1;
+        LoadChanges();
+        for (var i = 0; i < _controls.Count; i++) _controls[i] = Changed(_defaults[i]);
     }
 
     protected override void OnDraw(Canvas canvas)
@@ -84,47 +303,138 @@ public sealed class PadView : View
         var alpha = (float)_settings.TouchOpacity;
         foreach (var c in _controls)
         {
-            if (!ShowsControls && c.Kind != Kind.Menu) continue;
-            Disc(canvas, c.X, c.Y, c.Radius, c.Kind == Kind.Button && (_down & 1 << (int)c.Button) != 0, alpha, c.Color);
+            if (!_editing && (c.Kind == Kind.Menu ? !MenuShown : !ShowsControls)) continue;
+            switch (c.Kind)
+            {
+                case Kind.Dpad:
+                    Cross(canvas, c, alpha);
+                    break;
+                case Kind.Stick:
+                    Knob(canvas, c, _state.LeftX, _state.LeftY, alpha);
+                    break;
+                case Kind.RightStick:
+                    Knob(canvas, c, _state.RightX, _state.RightY, alpha);
+                    break;
+                default:
+                    Button(canvas, c, c.Kind == Kind.Button && (_down & 1 << (int)c.Button) != 0, alpha);
+                    break;
+            }
+        }
+        if (_editing && _chosen >= 0) Outline(canvas, _controls[_chosen]);
+    }
 
-            if (c.Kind == Kind.Dpad)
-            {
-                foreach (var (button, label, dx, dy) in new[]
-                {
-                    (GameButton.Up, "▲", 0f, -0.62f), (GameButton.Down, "▼", 0f, 0.62f),
-                    (GameButton.Left, "◀", -0.62f, 0f), (GameButton.Right, "▶", 0.62f, 0f),
-                })
-                {
-                    float x = c.X + dx * c.Radius, y = c.Y + dy * c.Radius;
-                    Disc(canvas, x, y, c.Radius * 0.27f, _state.IsDown(button), alpha);
-                    Write(canvas, label, x, y, c.Radius * 0.24f, alpha);
-                }
-            }
-            else if (c.Kind == Kind.Stick)
-            {
-                var travel = c.Radius * 0.55f / short.MaxValue;
-                Disc(canvas, c.X + _state.LeftX * travel, c.Y + _state.LeftY * travel, c.Radius * 0.45f, true, alpha);
-            }
-            else if (c.Kind == Kind.RightStick)
-            {
-                var travel = c.Radius * 0.55f / short.MaxValue;
-                Disc(canvas, c.X + _state.RightX * travel, c.Y + _state.RightY * travel, c.Radius * 0.45f, true, alpha);
-            }
-            else Write(canvas, c.Label, c.X, c.Y, c.Radius * (c.Label.Length > 2 ? 0.5f : 0.8f), alpha);
+    private void Outline(Canvas canvas, Control c)
+    {
+        var gap = Resources!.DisplayMetrics!.Density * 6;
+        var (wide, tall) = c.Wide > 0 ? (c.Wide, c.Tall) : (c.Radius, c.Radius);
+        _ring.Color = Android.Graphics.Color.ParseColor(Theme.Current.Accent);
+        _ring.StrokeWidth = gap / 2;
+        using var box = new RectF(c.X - wide - gap, c.Y - tall - gap, c.X + wide + gap, c.Y + tall + gap);
+        canvas.DrawRoundRect(box, gap * 2, gap * 2, _ring);
+        _ring.Color = Android.Graphics.Color.White;
+    }
+
+    private void Button(Canvas canvas, Control c, bool pressed, float alpha)
+    {
+        // Action buttons have pictures; every other button is drawn here, so that they all match.
+        var name = c.Wide > 0 || c.Kind == Kind.Menu ? null : c.Label switch
+        {
+            "A" or "B" or "C" or "D" or "X" or "Y" or "Z" or "1" or "2" or "I" or "II" => c.Label,
+            "✕" => "cross", "○" => "circle", "□" => "square", "△" => "triangle",
+            "C▲" => "c_up", "C▼" => "c_down", "C◀" => "c_left", "C▶" => "c_right",
+            "FIRE" => "atari-fire",
+            _ => null,
+        };
+        // The body carries the console's colour.
+        var body = Android.Graphics.Color.ParseColor(pressed ? Theme.Current.Accent : c.Color ?? "#000000");
+        _fill.Color = Android.Graphics.Color.Argb((int)((pressed ? 230 : c.Color is null ? 80 : 170) * alpha), body.R, body.G, body.B);
+        _ring.StrokeWidth = Resources!.DisplayMetrics!.Density * 1.6f;
+        _ring.Alpha = (int)(230 * alpha);
+
+        if (c.Wide > 0)
+        {
+            using var box = new RectF(c.X - c.Wide, c.Y - c.Tall, c.X + c.Wide, c.Y + c.Tall);
+            canvas.DrawRoundRect(box, c.Tall, c.Tall, _fill);
+            canvas.DrawRoundRect(box, c.Tall, c.Tall, _ring);
+            Write(canvas, c.Label, c.X, c.Y, c.Tall * (c.Label.Length > 3 ? 0.68f : 0.9f), alpha);
+            return;
+        }
+
+        canvas.DrawCircle(c.X, c.Y, c.Radius, _fill);
+        // Drawn as three lines: not every font has the sign for a menu.
+        if (c.Kind == Kind.Menu)
+        {
+            canvas.DrawCircle(c.X, c.Y, c.Radius, _ring);
+            for (var line = -1; line <= 1; line++)
+                canvas.DrawLine(c.X - c.Radius * 0.45f, c.Y + line * c.Radius * 0.3f, c.X + c.Radius * 0.45f,
+                    c.Y + line * c.Radius * 0.3f, _ring);
+            return;
+        }
+        // The pictures keep an empty margin around the button, so they are drawn larger than it.
+        if (name is not null && Picture(name) is { } picture)
+            Stamp(canvas, picture, c.X, c.Y, c.Radius * 1.18f, c.Radius * 1.18f, alpha);
+        else
+        {
+            canvas.DrawCircle(c.X, c.Y, c.Radius, _ring);
+            Write(canvas, c.Label, c.X, c.Y, c.Radius * (c.Label.Length > 2 ? 0.48f : 0.8f), alpha);
         }
     }
 
-    private void Disc(Canvas canvas, float x, float y, float radius, bool down, float alpha, string? color = null)
+    // Four separate arms, so that each lights up by itself. An arm's drawing is 52 by 60 inside 74 by 86.
+    private void Cross(Canvas canvas, Control c, float alpha)
     {
-        var paint = Android.Graphics.Color.ParseColor(down ? "#5B8CFF" : color ?? "#FFFFFF");
-        var strength = down ? 255 : color is null ? 90 : 190;
-        _fill.Color = Android.Graphics.Color.Argb((int)(strength * alpha), paint.R, paint.G, paint.B);
-        canvas.DrawCircle(x, y, radius, _fill);
+        var k = c.Radius / 86;
+        foreach (var (button, side, dx, dy) in new[]
+        {
+            (GameButton.Up, "up", 0, -1), (GameButton.Down, "down", 0, 1),
+            (GameButton.Left, "left", -1, 0), (GameButton.Right, "right", 1, 0),
+        })
+        {
+            float x = c.X + dx * 56 * k, y = c.Y + dy * 56 * k;
+            var down = _state.IsDown(button);
+            if (down)
+            {
+                var accent = Android.Graphics.Color.ParseColor(Theme.Current.Accent);
+                _fill.Color = Android.Graphics.Color.Argb((int)(230 * alpha), accent.R, accent.G, accent.B);
+                canvas.DrawCircle(x, y, 26 * k, _fill);
+            }
+            // Left and right are the same drawing turned: wider than tall.
+            float halfWidth = (dx == 0 ? 37 : 43) * k, halfHeight = (dx == 0 ? 43 : 37) * k;
+            if (Picture($"dpad-{side}{(_playStation ? "_psx" : "")}") is { } arm)
+                Stamp(canvas, arm, x, y, halfWidth, halfHeight, alpha);
+        }
+    }
+
+    private void Knob(Canvas canvas, Control c, short x, short y, float alpha)
+    {
+        if (Picture("thumbstick-background") is { } ring) Stamp(canvas, ring, c.X, c.Y, c.Radius * 1.05f, c.Radius * 1.05f, alpha);
+        var travel = c.Radius * 0.55f / short.MaxValue;
+        if (Picture("thumbstick-pad") is { } pad)
+            Stamp(canvas, pad, c.X + x * travel, c.Y + y * travel, c.Radius * 0.55f, c.Radius * 0.55f, alpha);
+    }
+
+    private Bitmap? Picture(string name)
+    {
+        if (_pictures.TryGetValue(name, out var picture)) return picture;
+        try
+        {
+            using var stream = Context!.Assets!.Open($"Pad/{name}.png");
+            picture = BitmapFactory.DecodeStream(stream);
+        }
+        catch (Java.IO.IOException) { picture = null; } // drawn instead
+        return _pictures[name] = picture;
+    }
+
+    private void Stamp(Canvas canvas, Bitmap picture, float x, float y, float halfWidth, float halfHeight, float alpha)
+    {
+        _image.Alpha = (int)(255 * alpha);
+        using var target = new RectF(x - halfWidth, y - halfHeight, x + halfWidth, y + halfHeight);
+        canvas.DrawBitmap(picture, null, target, _image);
     }
 
     private void Write(Canvas canvas, string label, float x, float y, float size, float alpha)
     {
-        _text.TextSize = size;
+        _text.TextSize = Theme.Pixel ? size * Theme.PixelScale : size;
         _text.Alpha = (int)(255 * alpha);
         canvas.DrawText(label, x, y + size * 0.36f, _text);
     }
@@ -132,15 +442,23 @@ public sealed class PadView : View
     public override bool OnTouchEvent(MotionEvent? e)
     {
         if (e is null) return false;
+        if (_editing) { Edit(e); return true; }
         var action = e.ActionMasked;
         var lifted = action is MotionEventActions.Up or MotionEventActions.PointerUp ? e.ActionIndex : -1;
 
-        if (action is MotionEventActions.Down or MotionEventActions.PointerDown
+        if (action is MotionEventActions.Down or MotionEventActions.PointerDown && MenuShown
             && _controls.Any(c => c.Kind == Kind.Menu && Near(c, e.GetX(e.ActionIndex), e.GetY(e.ActionIndex))))
         {
             _menu();
             return true;
         }
+        // Any touch, a swipe in from the edge for the navigation bar included.
+        if (!_shows && action is MotionEventActions.Down) Peek();
+
+        if (action is MotionEventActions.Down or MotionEventActions.Cancel) _held.Clear();
+        if (lifted >= 0) _held.Remove(e.GetPointerId(lifted));
+        else if (action is MotionEventActions.Down or MotionEventActions.PointerDown && ShowsControls)
+            Grab(e.GetPointerId(e.ActionIndex), e.GetX(e.ActionIndex), e.GetY(e.ActionIndex));
 
         var buttons = 0;
         short lx = 0, ly = 0, rx = 0, ry = 0;
@@ -149,33 +467,34 @@ public sealed class PadView : View
             {
                 if (i == lifted) continue;
                 float x = e.GetX(i), y = e.GetY(i);
-                foreach (var c in _controls)
+                if (!_held.TryGetValue(e.GetPointerId(i), out var held))
                 {
-                    float dx = (x - c.X) / c.Radius, dy = (y - c.Y) / c.Radius;
-                    var distance = MathF.Sqrt(dx * dx + dy * dy);
-                    switch (c.Kind)
-                    {
-                        // Eight ways: a direction counts within 67.5 degrees, so corners press two.
-                        case Kind.Dpad when distance is > 0.2f and < 1.35f:
-                            if (dx / distance > 0.38f) buttons |= 1 << (int)GameButton.Right;
-                            if (dx / distance < -0.38f) buttons |= 1 << (int)GameButton.Left;
-                            if (dy / distance > 0.38f) buttons |= 1 << (int)GameButton.Down;
-                            if (dy / distance < -0.38f) buttons |= 1 << (int)GameButton.Up;
-                            break;
-                        case Kind.Stick when distance < 1.6f:
-                            var reach = distance > 1 ? 1 / distance : 1;
-                            lx = (short)(dx * reach * short.MaxValue);
-                            ly = (short)(dy * reach * short.MaxValue);
-                            break;
-                        case Kind.RightStick when distance < 1.4f:
-                            var limit = distance > 1 ? 1 / distance : 1;
-                            rx = (short)(dx * limit * short.MaxValue);
-                            ry = (short)(dy * limit * short.MaxValue);
-                            break;
-                        case Kind.Button when Near(c, x, y):
-                            buttons |= 1 << (int)c.Button;
-                            break;
-                    }
+                    foreach (var c in _controls)
+                        if (c.Kind == Kind.Button && Near(c, x, y)) buttons |= 1 << (int)c.Button;
+                    buttons |= Between(x, y);
+                    continue;
+                }
+
+                float dx = (x - held.X) / held.Radius, dy = (y - held.Y) / held.Radius;
+                var distance = MathF.Sqrt(dx * dx + dy * dy);
+                var reach = distance > 1 ? 1 / distance : 1;
+                switch (held.Kind)
+                {
+                    // Eight ways: a direction counts within 67.5 degrees, so corners press two.
+                    case Kind.Dpad when distance > 0.2f:
+                        if (dx / distance > 0.38f) buttons |= 1 << (int)GameButton.Right;
+                        if (dx / distance < -0.38f) buttons |= 1 << (int)GameButton.Left;
+                        if (dy / distance > 0.38f) buttons |= 1 << (int)GameButton.Down;
+                        if (dy / distance < -0.38f) buttons |= 1 << (int)GameButton.Up;
+                        break;
+                    case Kind.Stick:
+                        lx = (short)(dx * reach * short.MaxValue);
+                        ly = (short)(dy * reach * short.MaxValue);
+                        break;
+                    case Kind.RightStick:
+                        rx = (short)(dx * reach * short.MaxValue);
+                        ry = (short)(dy * reach * short.MaxValue);
+                        break;
                 }
             }
 
@@ -196,7 +515,37 @@ public sealed class PadView : View
         return true;
     }
 
+    // A finger that comes down on a stick or d-pad takes it. A button under the finger comes first.
+    private void Grab(int pointer, float x, float y)
+    {
+        if (_controls.Any(c => c.Kind == Kind.Button && Near(c, x, y))) return;
+        float Away(Control c) => MathF.Sqrt((x - c.X) * (x - c.X) + (y - c.Y) * (y - c.Y)) / c.Radius;
+        var touched = _controls
+            .Where(c => Away(c) < c.Kind switch { Kind.Stick => 1.6f, Kind.RightStick => 1.4f, Kind.Dpad => 1.35f, _ => 0 })
+            .MinBy(Away);
+        if (touched is not null) _held[pointer] = touched;
+    }
+
+    // A thumb laid between two neighbouring action buttons presses both (run and jump), as on a real pad.
+    private int Between(float x, float y)
+    {
+        var buttons = 0;
+        for (var i = 0; i < _controls.Count; i++)
+            for (var j = i + 1; j < _controls.Count; j++)
+            {
+                Control a = _controls[i], b = _controls[j];
+                if (!a.Face || !b.Face) continue;
+                var size = Math.Min(a.Radius, b.Radius);
+                // Buttons across from each other are not neighbours.
+                if (MathF.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y)) > size * 3) continue;
+                float dx = x - (a.X + b.X) / 2, dy = y - (a.Y + b.Y) / 2;
+                if (dx * dx + dy * dy <= size * size * 0.36f) buttons |= 1 << (int)a.Button | 1 << (int)b.Button;
+            }
+        return buttons;
+    }
+
     // A little larger than drawn: thumbs are not precise.
     private static bool Near(Control c, float x, float y)
-        => (x - c.X) * (x - c.X) + (y - c.Y) * (y - c.Y) <= c.Radius * c.Radius * 1.45f;
+        => c.Wide > 0 ? Math.Abs(x - c.X) <= c.Wide * 1.08f && Math.Abs(y - c.Y) <= c.Tall * 1.3f
+            : (x - c.X) * (x - c.X) + (y - c.Y) * (y - c.Y) <= c.Radius * c.Radius * 1.45f;
 }
