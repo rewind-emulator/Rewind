@@ -1,4 +1,12 @@
-<?xml version="1.0" encoding="UTF-8" standalone="no"?>
-<svg width="456" height="456" viewBox="0 0 456 456" version="1.1" xmlns="http://www.w3.org/2000/svg">
-    <rect x="0" y="0" width="456" height="456" fill="#512BD4" />
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<defs>
+<linearGradient id="edge" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8B8C93"/><stop offset="1" stop-color="#5C5D64"/></linearGradient>
+<linearGradient id="body" x1="0" y1="0" x2="0.6" y2="1"><stop offset="0" stop-color="#DEDFE3"/><stop offset="0.45" stop-color="#C2C3C8"/><stop offset="1" stop-color="#93949B"/></linearGradient>
+<linearGradient id="bezel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#45464E"/><stop offset="1" stop-color="#26272D"/></linearGradient>
+<linearGradient id="screen" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2AD4FF"/><stop offset="0.5" stop-color="#4A6CFF"/><stop offset="1" stop-color="#8A35E8"/></linearGradient>
+<linearGradient id="cap" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4A4B53"/><stop offset="1" stop-color="#202127"/></linearGradient>
+<linearGradient id="stick" x1="0.2" y1="0" x2="0.8" y2="1"><stop offset="0" stop-color="#85868E"/><stop offset="1" stop-color="#3B3C43"/></linearGradient>
+<linearGradient id="well" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#77787F"/><stop offset="1" stop-color="#C9CACF"/></linearGradient>
+</defs>
+<path d="M0,0 H1024 A0,0 0 0 1 1024,0 V1024 A0,0 0 0 1 1024,1024 H0 A0,0 0 0 1 0,1024 V0 A0,0 0 0 1 0,0 Z" fill="#101114" fill-opacity="1"/>
 </svg>

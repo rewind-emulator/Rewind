@@ -18,7 +18,8 @@ namespace Rewind.Desktop.Views;
 /// </summary>
 public sealed class GameMenuPanel : Border
 {
-    private readonly GameItem _game;
+    private readonly GameItem? _game; // null for a console's settings
+    private readonly string _console = "";
     private readonly string _coreKey;
     private readonly PlayerViewModel? _player;
     private readonly Action? _close;
@@ -31,7 +32,7 @@ public sealed class GameMenuPanel : Border
     public event Action? PictureChanged;
 
     /// <param name="player">Null on a game's page, where only its settings are shown.</param>
-    public GameMenuPanel(GameItem game, string coreKey, PlayerViewModel? player, Action? close = null)
+    public GameMenuPanel(GameItem? game, string coreKey, PlayerViewModel? player, Action? close = null)
     {
         (_game, _coreKey, _player, _close) = (game, coreKey, player, close);
         Classes.Add("card");
@@ -53,6 +54,16 @@ public sealed class GameMenuPanel : Border
         page.Children.Add(header);
         page.Children.Add(new ScrollViewer { Content = _body });
         Child = page;
+        Open();
+    }
+
+    /// <summary>A console's settings, for all of its games.</summary>
+    public GameMenuPanel(string console, string coreKey, Action close) : this((GameItem?)null, coreKey, null, close)
+    {
+        _console = console;
+        Width = double.NaN;
+        MaxHeight = double.PositiveInfinity;
+        HorizontalAlignment = HorizontalAlignment.Stretch;
         Open();
     }
 
@@ -133,7 +144,7 @@ public sealed class GameMenuPanel : Border
     {
         var player = _player!;
         Page(save ? "Save state" : "Load state", Main);
-        var saves = new SaveStore(_game.Id);
+        var saves = new SaveStore(_game!.Id);
         foreach (var slot in player.Slots)
         {
             var path = saves.StatePath(slot);
@@ -191,7 +202,7 @@ public sealed class GameMenuPanel : Border
 
     private void Screenshot()
     {
-        var name = $"{_game.Title} {DateTime.Now:yyyy-MM-dd HH-mm-ss}.png";
+        var name = $"{_game!.Title} {DateTime.Now:yyyy-MM-dd HH-mm-ss}.png";
         foreach (var bad in System.IO.Path.GetInvalidFileNameChars()) name = name.Replace(bad, '_');
         var path = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "Rewind", name);
         if (WritePicture(path)) _player!.StatusMessage = $"Screenshot saved to {path}";
@@ -207,29 +218,32 @@ public sealed class GameMenuPanel : Border
 
     // ---- This game's settings ----
 
-    private string Scope => OptionStore.GameScope(_game.Id);
+    private string Scope => _game is null ? OptionStore.CoreScope(_coreKey) : OptionStore.GameScope(_game.Id);
 
     private void Settings()
     {
-        Page(_player is null ? "Settings for this game" : "Settings", _player is null ? null : Main);
+        Page(_game is null ? _console : _player is null ? "Settings for this game" : "Settings", _player is null ? null : Main);
         if (_coreKey.Length > 0) Add("Emulator", null, Categories);
         Add("Picture", null, Picture);
         if (_player?.Runner is not null) Add("Controller", null, Controller);
-        Add("Cheats", null, Cheats);
-        Add("Reset this game's settings", "Back to the console's", () =>
+        if (_game is not null) Add("Cheats", null, Cheats);
+        Add(_game is null ? "Reset this console's settings" : "Reset this game's settings",
+            _game is null ? "Back to the emulator's own" : "Back to the console's", () =>
         {
             OptionStore.Clear(Scope);
             PictureChanged?.Invoke();
             Settings();
         });
-        if (_close is not null) Add("Done", null, _close);
+        if (_close is not null) Add(_game is null ? "All consoles" : "Done", null, _close);
     }
 
     private void Categories()
     {
         Page("Emulator", Settings);
         var options = OptionStore.Remembered(_coreKey);
-        if (options.Count == 0) Note("Start a game of this console once, and its emulator's settings appear here.");
+        if (options.Count == 0) Note(_game is null
+            ? "Download this console's core in Emulators & updates, and its settings appear here."
+            : "Start a game of this console once, and its emulator's settings appear here.");
         foreach (var group in options.GroupBy(o => o.Category).OrderBy(g => g.Key.Length == 0 ? 0 : 1))
         {
             var name = group.Key.Length == 0 ? "Emulation" : group.Key;
@@ -241,7 +255,7 @@ public sealed class GameMenuPanel : Border
     private void Options(string title, IReadOnlyList<CoreOption> options)
     {
         Page(title, Categories);
-        var values = OptionStore.Merged(_coreKey, _game.Id);
+        var values = OptionStore.Merged(_coreKey, _game?.Id ?? "");
         foreach (var option in options)
         {
             var current = values.GetValueOrDefault(option.Key, option.Default);
@@ -257,7 +271,7 @@ public sealed class GameMenuPanel : Border
     private void Picture()
     {
         Page("Picture", Settings);
-        var values = OptionStore.Merged(_coreKey, _game.Id);
+        var values = OptionStore.Merged(_coreKey, _game?.Id ?? "");
         void Item(string title, string key, string[] choices)
         {
             var current = values.GetValueOrDefault(key);

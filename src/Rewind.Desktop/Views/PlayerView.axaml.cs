@@ -32,6 +32,11 @@ public partial class PlayerView : UserControl
     public PlayerView()
     {
         InitializeComponent();
+        // Held, not clicked. The pointer does not move meanwhile, so the bar must not take itself away.
+        RewindButton.AddHandler(PointerPressedEvent, (_, _) => { _idle.Stop(); Rewind(true); }, RoutingStrategies.Tunnel);
+        RewindButton.AddHandler(PointerReleasedEvent, (_, _) => { Rewind(false); _idle.Start(); },
+            RoutingStrategies.Tunnel | RoutingStrategies.Bubble, handledEventsToo: true);
+        RewindButton.PointerCaptureLost += (_, _) => Rewind(false);
         _idle.Tick += (_, _) =>
         {
             // Still for a few seconds: the bar and the mouse pointer get out of the picture's way.
@@ -237,6 +242,11 @@ public partial class PlayerView : UserControl
         if (_vm.LastFrame is { } last) Show(last);
     }
 
+    private void Rewind(bool held)
+    {
+        if (_vm is { IsPaused: false, Runner: { } runner }) runner.Rewinding = held;
+    }
+
     private void OnGameKeyDown(object? sender, KeyEventArgs e) => Forward(e, true);
     private void OnGameKeyUp(object? sender, KeyEventArgs e) => Forward(e, false);
 
@@ -252,6 +262,12 @@ public partial class PlayerView : UserControl
         }
         // The pause menu uses the keys itself.
         if (_vm?.IsPaused == true) return;
+        if (e.Key == Key.Back && _vm?.CanRewind == true)
+        {
+            Rewind(pressed);
+            e.Handled = true;
+            return;
+        }
         var name = e.Key switch
         {
             Key.Enter => "Enter",

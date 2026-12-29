@@ -8,6 +8,8 @@ public sealed record LibraryEntry
     public required string Path { get; init; }
     public required string System { get; init; }
     public required string Title { get; init; }
+    /// <summary>The name the user gave the game, shown instead of the one read from the file.</summary>
+    public string? CustomTitle { get; init; }
     /// <summary>Identifies the content, so saves follow the game across renames and devices.</summary>
     public required string Id { get; init; }
     public long Size { get; init; }
@@ -92,7 +94,7 @@ public static class LibraryScanner
             if (fresh.FirstOrDefault(g => g.Id == old.Id) is { } moved)
             {
                 fresh.Remove(moved);
-                found[moved.Path] = moved with { AddedAt = old.AddedAt, Favorite = old.Favorite, LastPlayed = old.LastPlayed };
+                found[moved.Path] = moved with { AddedAt = old.AddedAt, Favorite = old.Favorite, LastPlayed = old.LastPlayed, CustomTitle = old.CustomTitle };
             }
             else found[old.Path] = old with { IsMissing = true };
         }

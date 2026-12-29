@@ -1,29 +1,52 @@
-using Rewind.Core.Updates;
+using Rewind.Core.Library;
 using Rewind.Core.ViewModels;
 
 namespace Rewind.Mobile.Views;
 
-/// <summary>Every console that can be played; choosing one opens its emulator's settings.</summary>
+/// <summary>The consoles by maker; choosing one opens its emulator's settings.</summary>
 public sealed class ConsolesPage : ContentPage
 {
+    private readonly MainViewModel _main;
+    private readonly VerticalStackLayout _rows = new() { Padding = 14, Spacing = 2 };
+
     public ConsolesPage(MainViewModel main)
     {
+        _main = main;
         Title = "Consoles";
-        var rows = new VerticalStackLayout { Padding = 14, Spacing = 2 };
-        foreach (var core in main.Updates.Components.Select(i => i.Component).OfType<CoreComponent>())
+        Content = new ScrollView { Content = _rows };
+    }
+
+    // Built again on return, so that what was just changed is counted.
+    protected override void OnAppearing()
+    {
+        base.OnAppearing();
+        _rows.Clear();
+        foreach (var maker in ConsoleList.Playable(_main.Updates.Components.Select(i => i.Component)).GroupBy(c => c.Maker))
         {
-            var row = new VerticalStackLayout
-            {
-                Padding = new Thickness(8, 11),
-                Children =
-                {
-                    new Label { Text = string.Join(", ", core.Systems), FontSize = 15 },
-                    new Label { Text = core.Name, FontSize = 12, TextColor = Theme.Muted },
-                },
-            };
-            Anim.OnTap(row, () => Navigation.PushAsync(new OptionsPage(core, core.Systems[0])));
-            rows.Add(row);
+            _rows.Add(new Label { Text = maker.Key, Style = (Style)Application.Current!.Resources["Section"] });
+            foreach (var console in maker) _rows.Add(Row(console));
         }
-        Content = new ScrollView { Content = rows };
+    }
+
+    private View Row(ConsoleEntry console)
+    {
+        var mark = new BoxView { Color = Color.FromArgb(console.Color), WidthRequest = 5, CornerRadius = 3 };
+        var text = new VerticalStackLayout
+        {
+            Children =
+            {
+                new Label { Text = console.System, FontSize = 15 },
+                new Label { Text = console.Detail, FontSize = 12, TextColor = Theme.Muted },
+            },
+        };
+        var row = new Grid
+        {
+            Padding = new Thickness(8, 9), ColumnSpacing = 14,
+            ColumnDefinitions = { new(GridLength.Auto), new(GridLength.Star) },
+        };
+        row.Add(mark, 0, 0);
+        row.Add(text, 1, 0);
+        Anim.OnTap(row, () => Navigation.PushAsync(new OptionsPage(console.Core, console.System)));
+        return row;
     }
 }

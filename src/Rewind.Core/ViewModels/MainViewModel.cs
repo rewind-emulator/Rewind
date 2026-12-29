@@ -104,6 +104,7 @@ public partial class MainViewModel : ObservableObject, INavigator
         CoreKey = Updates.Components.Select(i => i.Component).OfType<Rewind.Core.Updates.CoreComponent>()
             .FirstOrDefault(c => c.Systems.Contains(game.System))?.Key ?? "",
         Remove = () => { _catalog.RemoveMissing(game); ExitGame(); },
+        Rename = name => { _catalog.Rename(game, name); Art.Retry(game); },
     };
 
     public void ExitGame()

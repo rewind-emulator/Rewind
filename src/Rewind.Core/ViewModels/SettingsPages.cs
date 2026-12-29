@@ -74,6 +74,7 @@ public partial class AppearanceViewModel : ObservableObject
 
 public partial class VideoSettingsViewModel : ObservableObject
 {
+    public int[] RewindMemories { get; } = { 32, 64, 96, 128, 256 };
     public VideoSettingsViewModel(AppSettings settings) => Settings = settings;
     public AppSettings Settings { get; }
     public string[] ScalingModes { get; } = { "Fit to window", "Integer scale", "Stretch", "Original size" };
@@ -175,6 +176,16 @@ public sealed partial class FoldersSettingsViewModel : ObservableObject
     }
 }
 
+// ---- Consoles ----
+
+/// <summary>Each console's emulator settings, for all of its games.</summary>
+public sealed class ConsolesSettingsViewModel : ObservableObject
+{
+    private readonly UpdatesViewModel _updates;
+    public ConsolesSettingsViewModel(UpdatesViewModel updates) => _updates = updates;
+    public IReadOnlyList<Library.ConsoleEntry> Consoles => Library.ConsoleList.Playable(_updates.Components.Select(i => i.Component));
+}
+
 // ---- Settings hub --------------------------------------------------------
 
 public partial class SettingsSection : ObservableObject
@@ -196,6 +207,7 @@ public partial class SettingsViewModel : ObservableObject
             new("Video", new VideoSettingsViewModel(settings)),
             new("Audio", new AudioSettingsViewModel(settings)),
             new("Controls", new ControlsSettingsViewModel(bindings, gamepads)),
+            new("Consoles", new ConsolesSettingsViewModel(updates)),
             new("Emulators & updates", updates),
             new("Cloud sync", cloud),
         };

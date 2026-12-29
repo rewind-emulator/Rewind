@@ -40,6 +40,9 @@ public sealed class PlayerActivity : ComponentActivity, InputManager.IInputDevic
             choices.GetValueOrDefault(OptionStore.Filter, settings.Filter));
         _pad = new PadView(this, player.SystemName, player.Game.Id,
             int.TryParse(choices.GetValueOrDefault(OptionStore.Controller), out var kind) ? kind : EmulationRunner.WiiNunchuk, settings, GameLauncher.Pads, OpenMenu);
+        _pad.Runner = runner;
+        var pad = _pad;
+        runner.RewindChanged += pad.PostInvalidate;
         _message = new TextView(this) { Gravity = GravityFlags.Center, Text = player.ScreenMessage };
         _message.SetTextColor(Android.Graphics.Color.White);
 

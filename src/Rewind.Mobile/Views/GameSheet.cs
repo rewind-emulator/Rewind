@@ -19,8 +19,7 @@ public sealed class GameSheet : Grid
     private readonly Button _restart = Theme.MakeButton("Start from the beginning");
     private readonly Grid _art = new() { WidthRequest = 64, HeightRequest = 84 };
     private readonly Button _favorite = Theme.MakeButton("");
-    private readonly Button _settings = Theme.MakeButton("Settings");
-    private readonly Button _cover = Theme.MakeButton("Picture");
+    private readonly Button _details = Theme.MakeButton("Details");
     private readonly Button _remove = Theme.MakeButton("Remove from the list (saves are kept)");
     private readonly Label _message = new() { FontSize = 12, TextColor = Color.FromArgb("#FFB454") };
     private GameItem? _game;
@@ -73,22 +72,17 @@ public sealed class GameSheet : Grid
         _panel.GestureRecognizers.Add(pull);
         _play.Clicked += async (_, _) => await PlayAsync(_play, _game is not null && Widgets.CanResume(_game));
         _restart.Clicked += async (_, _) => await PlayAsync(_restart, false);
-        _settings.Clicked += async (_, _) =>
+        _details.Clicked += async (_, _) =>
         {
             if (_game is not { } game) return;
-            if (Player.GameLauncher.CoreFor(game.System) is not { } core) { Tell("No emulator for this console."); return; }
             await CloseAsync();
-            await Shell.Current.Navigation.PushAsync(new OptionsPage(core, game.Title, game.Id));
+            await Shell.Current.Navigation.PushAsync(new GameDetailsPage(game));
         };
         _remove.Clicked += async (_, _) =>
         {
             if (_game is null) return;
             Player.GameLauncher.Main?.Catalog.RemoveMissing(_game);
             await CloseAsync();
-        };
-        _cover.Clicked += async (_, _) =>
-        {
-            if (_game is not null) await Player.GameLauncher.ChangeCoverAsync(_game);
         };
         _favorite.Clicked += async (_, _) =>
         {
@@ -126,10 +120,9 @@ public sealed class GameSheet : Grid
 
     private View Actions()
     {
-        var row = new Grid { ColumnDefinitions = { new(GridLength.Star), new(GridLength.Star), new(GridLength.Star) }, ColumnSpacing = 8 };
+        var row = new Grid { ColumnDefinitions = { new(GridLength.Star), new(GridLength.Star) }, ColumnSpacing = 8 };
         row.Add(_favorite, 0, 0);
-        row.Add(_settings, 1, 0);
-        row.Add(_cover, 2, 0);
+        row.Add(_details, 1, 0);
         return row;
     }
 

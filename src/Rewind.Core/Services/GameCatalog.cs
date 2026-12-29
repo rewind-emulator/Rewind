@@ -99,7 +99,7 @@ public sealed partial class GameCatalog : ObservableObject
                 // Favorites and play dates may have changed while the scan ran.
                 var current = _entries.ToDictionary(e => e.Path, StringComparer.OrdinalIgnoreCase);
                 var merged = result.Games.Select(e => current.TryGetValue(e.Path, out var now)
-                    ? e with { Favorite = now.Favorite, LastPlayed = now.LastPlayed } : e).ToList();
+                    ? e with { Favorite = now.Favorite, LastPlayed = now.LastPlayed, CustomTitle = now.CustomTitle } : e).ToList();
 
                 var changed = !merged.SequenceEqual(_entries);
                 _entries = merged;
@@ -137,7 +137,7 @@ public sealed partial class GameCatalog : ObservableObject
     {
         var games = _entries.Select(entry =>
         {
-            var item = new GameItem(entry.Title, entry.System, GameSystems.Find(entry.System)?.Color ?? "#495057",
+            var item = new GameItem(entry.CustomTitle ?? entry.Title, entry.System, GameSystems.Find(entry.System)?.Color ?? "#495057",
                 0, entry.LastPlayed?.ToLocalTime(), entry.Favorite, SyncState.None)
             { RomPath = entry.Path, Id = entry.Id, IsMissing = entry.IsMissing, TitleId = entry.TitleId };
             item.PropertyChanged += (_, e) =>
@@ -148,6 +148,18 @@ public sealed partial class GameCatalog : ObservableObject
         }).ToList();
 
         Games = games;
+        Changed?.Invoke();
+    }
+
+    /// <summary>Gives a game the user's own name; an empty one goes back to the file's.</summary>
+    public void Rename(GameItem game, string name)
+    {
+        var i = _entries.FindIndex(e => e.Path == game.RomPath);
+        if (i < 0) return;
+        var custom = name.Trim();
+        _entries[i] = _entries[i] with { CustomTitle = custom.Length == 0 || custom == _entries[i].Title ? null : custom };
+        game.Title = _entries[i].CustomTitle ?? _entries[i].Title;
+        Save();
         Changed?.Invoke();
     }
 

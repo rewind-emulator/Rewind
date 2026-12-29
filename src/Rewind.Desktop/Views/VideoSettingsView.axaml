@@ -27,6 +27,16 @@
           <ToggleSwitch Grid.Column="1" OnContent="" OffContent="" IsChecked="{Binding Settings.ShowFps}" />
         </Grid>
         <Border Height="1" Background="{DynamicResource LineBrush}" />
+        <Grid ColumnDefinitions="*,Auto" Margin="0,10">
+          <StackPanel><TextBlock Text="Rewind" /><TextBlock Text="Hold Backspace, Select + L2 or the bar's button. Up to PS1 and N64; from the next game" Classes="muted small" TextWrapping="Wrap" /></StackPanel>
+          <ToggleSwitch Grid.Column="1" OnContent="" OffContent="" IsChecked="{Binding Settings.Rewind}" />
+        </Grid>
+        <Border Height="1" Background="{DynamicResource LineBrush}" />
+        <Grid ColumnDefinitions="*,280" Margin="0,10">
+          <StackPanel><TextBlock Text="Rewind memory (MB)" /><TextBlock Text="More goes further back" Classes="muted small" /></StackPanel>
+          <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{Binding RewindMemories}" SelectedItem="{Binding Settings.RewindMemory}" />
+        </Grid>
+        <Border Height="1" Background="{DynamicResource LineBrush}" />
         <Grid ColumnDefinitions="*,280" Margin="0,10">
           <StackPanel><TextBlock Text="Xbox games run in" /><TextBlock Text="The core keeps our menu and save states. Embedding is experimental" Classes="muted small" TextWrapping="Wrap" /></StackPanel>
           <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{Binding RunModes}" SelectedItem="{Binding Settings.XboxMode}" />

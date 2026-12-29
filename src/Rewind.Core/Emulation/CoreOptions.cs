@@ -75,6 +75,11 @@ public static class OptionStore
         lock (Lock) return All.TryGetValue(scope, out var values) && values.TryGetValue(key, out var value) ? value : null;
     }
 
+    public static int Count(string scope)
+    {
+        lock (Lock) return All.TryGetValue(scope, out var values) ? values.Count : 0;
+    }
+
     /// <summary>A null value removes the choice.</summary>
     public static void Set(string scope, string key, string? value)
     {

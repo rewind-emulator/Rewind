@@ -42,6 +42,7 @@
           <Button DockPanel.Dock="Left" Classes="ghost" Content="← Library" Command="{Binding BackCommand}" Margin="0,0,16,0" />
           <Button x:Name="FullScreenButton" DockPanel.Dock="Right" Classes="ghost" Content="⛶ Full screen" Margin="8,0,0,0" Click="OnFullScreen" />
           <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" IsVisible="{Binding CanControl}">
+            <Button x:Name="RewindButton" Classes="ghost" Content="⏪ Rewind" ToolTip.Tip="Hold · Backspace, or Select + L2 on a controller" IsVisible="{Binding CanRewind}" />
             <Button Classes="ghost" Content="{Binding PauseText}" Command="{Binding TogglePauseCommand}" />
             <!-- Not a drop-down: its list is a window of its own, and the pointer going into it hid the bar and shut it. -->
             <Button Classes="ghost" Content="‹" ToolTip.Tip="Previous slot" Command="{Binding PreviousSlotCommand}" />

@@ -16,6 +16,7 @@ public partial class GameDetailViewModel : ObservableObject
     public GameDetailViewModel(GameItem game, INavigator nav, ArtService? art = null, IImagePicker? imagePicker = null)
     {
         Game = game;
+        _name = game.Title;
         _nav = nav;
         _art = art;
         _imagePicker = imagePicker;
@@ -30,6 +31,17 @@ public partial class GameDetailViewModel : ObservableObject
     public string PlayText => CanResume ? "Resume" : "Play";
     /// <summary>Takes a game whose file is gone off the list.</summary>
     public Action? Remove { get; init; }
+
+    /// <summary>Saves a new name for the game.</summary>
+    public Action<string>? Rename { get; init; }
+    [ObservableProperty] private string _name;
+
+    [RelayCommand]
+    private void SaveName()
+    {
+        Rename?.Invoke(Name);
+        Name = Game.Title;
+    }
 
     [RelayCommand] private void Play() => _nav.Play(Game);
     [RelayCommand] private void PlayFromStart() => _nav.Play(Game, fromStart: true);

@@ -40,8 +40,10 @@ public sealed class EmulationRunner : IDisposable
     private readonly double _latencyMs;
 
     public EmulationRunner(string corePath, string romPath, string gameId, Func<int, IAudioOutput>? createAudio = null, float volume = 1f, double latencyMs = 64, bool n64 = false, string coreBuild = "",
-        IGamepads? gamepads = null, bool stickIsDpad = false, string coreKey = "", IReadOnlyDictionary<string, string>? options = null)
+        IGamepads? gamepads = null, bool stickIsDpad = false, string coreKey = "", IReadOnlyDictionary<string, string>? options = null,
+        int rewindMegabytes = 0)
     {
+        if (rewindMegabytes > 0) _history = new RewindBuffer(rewindMegabytes * 1048576L);
         _coreKey = coreKey;
         _options = options ?? new Dictionary<string, string>();
         _n64 = n64;
@@ -90,6 +92,89 @@ public sealed class EmulationRunner : IDisposable
     {
         if (WorthKeeping) Guard(() => SaveWhereLeft(s));
     });
+
+    // ---- Rewind ----
+
+    // Larger states, or slower ones, would make the game stutter: rewind is then switched off for the game.
+    private const int LargestState = 24 * 1048576;
+    private const double SlowestCapture = 14, StepMilliseconds = 50;
+
+    private RewindBuffer? _history;
+    private volatile bool _rewindHeld, _scrubbing;
+    private int _scrub, _interval = 6, _sinceCapture, _captures;
+    private double _cost;
+
+    /// <summary>False when there is nothing to rewind with: switched off, or too heavy for this game.</summary>
+    public bool CanRewind => _history is not null;
+    public event Action? RewindChanged;
+
+    /// <summary>Goes back through the game for as long as it is true.</summary>
+    public bool Rewinding { get => _rewindHeld; set => _rewindHeld = value; }
+
+    /// <summary>The game stands still while true, moved about by <see cref="Scrub"/>.</summary>
+    public bool Scrubbing { get => _scrubbing; set => _scrubbing = value; }
+
+    /// <summary>Moves back (negative) or forward through the remembered moments.</summary>
+    public void Scrub(int steps) => Interlocked.Add(ref _scrub, steps);
+
+    private void Remember(ICoreSession session)
+    {
+        if (_history is null || _resumePending || ++_sinceCapture < _interval) return;
+        _sinceCapture = 0;
+        var clock = Stopwatch.StartNew();
+        var state = session.SaveState(_history.Spare);
+        if (state is null || state.Length > LargestState)
+        {
+            StopRemembering(state is null ? "this emulator cannot save states" : "this game's states are too large");
+            return;
+        }
+        _history.Push(state);
+        var taken = clock.Elapsed.TotalMilliseconds;
+        // The first one is slow for reasons of its own.
+        if (++_captures == 1) return;
+        _cost = _captures == 2 ? taken : _cost * 0.8 + taken * 0.2;
+        if (_captures > 10 && _cost > SlowestCapture) { StopRemembering("too slow for this game"); return; }
+        // Kept to about a millisecond a frame, on average.
+        _interval = Math.Clamp((int)Math.Ceiling(_cost), 6, 20);
+    }
+
+    private void StopRemembering(string why)
+    {
+        _history = null;
+        Console.WriteLine($"RewindHistory: off, {why} ({_cost:0.0} ms)");
+        Report($"Rewind is off: {why}.");
+        RewindChanged?.Invoke();
+    }
+
+    // A moment back (or as asked), run for one frame so that it can be seen.
+    private void Travel(ICoreSession session, int steps)
+    {
+        if (_history?.Move(steps) is not { } state) return;
+        _resumePending = false;
+        if (!session.LoadState(state)) return;
+        session.RunFrame();
+        Present(session);
+        session.GetAudio(); // unheard
+    }
+
+    private bool PadRewinds()
+    {
+        for (var port = 0; port < IGamepads.Ports; port++)
+            if (_gamepads?.Read(port) is { } pad && pad.IsDown(GameButton.Select) && pad.IsDown(GameButton.L2)) return true;
+        return false;
+    }
+
+    private void Present(ICoreSession session)
+    {
+        DrawsToScreen = session.TryGetScreenFrame(out var width, out var height);
+        if (DrawsToScreen)
+        {
+            if (_screenSize == (width, height, _aspect)) return;
+            _screenSize = (width, height, _aspect);
+            ScreenSizeChanged?.Invoke(width, height, _aspect);
+        }
+        else if (session.GetFrame() is { } frame) FrameReady?.Invoke(ToBgra(frame, _aspect));
+    }
 
     private int _frames;
     private bool _savedOnLeaving, _resumePending;
@@ -312,21 +397,25 @@ public sealed class EmulationRunner : IDisposable
                     continue;
                 }
 
+                var back = _rewindHeld || PadRewinds();
+                if (_history is not null && (back || _scrubbing))
+                {
+                    var asked = Interlocked.Exchange(ref _scrub, 0);
+                    Guard(() => Travel(session, back ? -1 : asked));
+                    Thread.Sleep((int)StepMilliseconds);
+                    next = clock.Elapsed.TotalMilliseconds;
+                    continue;
+                }
+                Interlocked.Exchange(ref _scrub, 0);
+                _history?.DropAhead();
+
                 SendInput(session);
 
                 session.RunFrame();
                 if (++_frames % 30 == 1) _aspect = session.GetAvInfo()?.AspectRatio ?? 0;
                 if (_resumePending && _frames >= ResumeFrame && (_frames - ResumeFrame) % 60 == 0) Guard(() => Resume(session));
-                DrawsToScreen = session.TryGetScreenFrame(out var width, out var height);
-                if (DrawsToScreen)
-                {
-                    if (_screenSize != (width, height, _aspect))
-                    {
-                        _screenSize = (width, height, _aspect);
-                        ScreenSizeChanged?.Invoke(width, height, _aspect);
-                    }
-                }
-                else if (session.GetFrame() is { } frame) FrameReady?.Invoke(ToBgra(frame, _aspect));
+                Present(session);
+                Remember(session);
 
                 // The video clock and the sound card drift apart. Nudge the frame rate by at most 0.5%
                 // to keep the audio queue near its target instead of running dry or piling up.

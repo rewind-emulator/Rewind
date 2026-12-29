@@ -93,6 +93,15 @@ public sealed class ArtStore
         }
     }
 
+    public void ForgetMissing(string gameId)
+    {
+        lock (_lock)
+        {
+            Misses().Remove(Key(gameId, ArtKind.Cover));
+            Misses().Remove(Key(gameId, ArtKind.Background));
+        }
+    }
+
     private static string Key(string gameId, ArtKind kind) => $"{gameId}:{kind}";
 
     private Dictionary<string, DateTime> Misses()

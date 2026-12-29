@@ -16,7 +16,7 @@ namespace Rewind.Mobile.Player;
 /// </summary>
 public sealed class PadView : View
 {
-    private enum Kind { Button, Dpad, Stick, RightStick, Menu }
+    private enum Kind { Button, Dpad, Stick, RightStick, Menu, Rewind }
 
     private sealed record Control(Kind Kind, float X, float Y, float Radius, string Label = "", GameButton Button = default, string? Color = null,
         bool Face = false, float Wide = 0, float Tall = 0); // Wide and Tall are half sizes; 0 means round
@@ -163,10 +163,124 @@ public sealed class PadView : View
     // Nothing stays pressed under a pad that has gone, or is being rearranged.
     private void Release()
     {
+        StopRewind(_holding);
+        StopRewind(_wheel);
         _held.Clear();
         _down = 0;
         _state = default;
         _pads.Touch(default);
+    }
+
+    // ---- Rewind: its button held, or a finger turned about on the picture ----
+
+    /// <summary>The game to rewind.</summary>
+    public EmulationRunner? Runner { get; set; }
+
+    private const float StartTurn = 35, StepTurn = 12; // degrees
+    private int _holding = -1, _wheel = -1; // the fingers on the button and on the wheel
+    private float _wheelX, _wheelY, _angle = float.NaN, _turned, _pending;
+    private bool _turning;
+
+    private bool CanRewind => Runner is { CanRewind: true };
+
+    // Takes the finger if it is one for rewinding.
+    private bool StartRewind(int pointer, float x, float y)
+    {
+        if (!CanRewind) return false;
+        if (ShowsControls && _holding < 0 && _controls.Any(c => c.Kind == Kind.Rewind && Near(c, x, y)))
+        {
+            _holding = pointer;
+            Runner!.Rewinding = true;
+            if (_settings.TouchHaptics) PerformHapticFeedback(FeedbackConstants.VirtualKey);
+            return true;
+        }
+        // Only where nothing else is: a thumb rolling over the buttons is not turning the wheel.
+        var free = !_shows || !_controls.Any(c => c.Kind is Kind.Button or Kind.Menu ? Near(c, x, y)
+            : (x - c.X) * (x - c.X) + (y - c.Y) * (y - c.Y) < c.Radius * c.Radius * 2.6f);
+        if (_wheel >= 0 || !free) return false;
+        (_wheel, _wheelX, _wheelY, _angle, _turned, _pending) = (pointer, x, y, float.NaN, 0, 0);
+        return true;
+    }
+
+    private void Turn(float x, float y)
+    {
+        float dx = x - _wheelX, dy = y - _wheelY;
+        // Too near where it started, the direction means nothing.
+        if (MathF.Sqrt(dx * dx + dy * dy) < 30 * Resources!.DisplayMetrics!.Density) return;
+        var angle = MathF.Atan2(dy, dx) * 180 / MathF.PI;
+        var by = float.IsNaN(_angle) ? 0 : (angle - _angle + 540) % 360 - 180;
+        _angle = angle;
+        _turned += by;
+        if (!_turning)
+        {
+            if (Math.Abs(_turned) < StartTurn) return;
+            _turning = true;
+            Runner!.Scrubbing = true;
+            if (_settings.TouchHaptics) PerformHapticFeedback(FeedbackConstants.LongPress);
+        }
+        _pending += by;
+        var steps = (int)(_pending / StepTurn);
+        if (steps == 0) return;
+        _pending -= steps * StepTurn;
+        Runner!.Scrub(steps); // clockwise goes forward, the other way back
+        if (_settings.TouchHaptics) PerformHapticFeedback(FeedbackConstants.ClockTick);
+    }
+
+    private void StopRewind(int pointer)
+    {
+        if (pointer == _holding)
+        {
+            _holding = -1;
+            if (Runner is not null) Runner.Rewinding = false;
+        }
+        if (pointer == _wheel)
+        {
+            (_wheel, _turning) = (-1, false);
+            if (Runner is not null) Runner.Scrubbing = false;
+        }
+    }
+
+    // The wheel: most of a circle with an arrow at its end, going round with the finger.
+    private void Wheel(Canvas canvas)
+    {
+        var density = Resources!.DisplayMetrics!.Density;
+        var radius = 64 * density;
+        // Kept on the screen when the finger came down near an edge.
+        float x = Math.Clamp(_wheelX, radius * 1.3f, Math.Max(radius * 1.3f, Width - radius * 1.3f));
+        float y = Math.Clamp(_wheelY, radius * 1.3f, Math.Max(radius * 1.3f, Height - radius * 1.3f));
+        _fill.Color = Android.Graphics.Color.Argb(150, 0, 0, 0);
+        canvas.DrawCircle(x, y, radius * 1.25f, _fill);
+        _ring.StrokeWidth = density * 6;
+        _ring.Alpha = 235;
+        using var box = new RectF(x - radius, y - radius, x + radius, y + radius);
+        canvas.DrawArc(box, _angle + 40, 280, false, _ring);
+        // The head sits at the arc's start and points against the clock: the way back.
+        var at = (_angle + 40) * MathF.PI / 180;
+        float ex = x + radius * MathF.Cos(at), ey = y + radius * MathF.Sin(at), size = density * 14;
+        float alongX = MathF.Sin(at), alongY = -MathF.Cos(at), outX = MathF.Cos(at), outY = MathF.Sin(at);
+        using var head = new Android.Graphics.Path();
+        head.MoveTo(ex + alongX * size, ey + alongY * size);
+        head.LineTo(ex + outX * size * 0.8f, ey + outY * size * 0.8f);
+        head.LineTo(ex - outX * size * 0.8f, ey - outY * size * 0.8f);
+        head.Close();
+        _fill.Color = Android.Graphics.Color.White;
+        canvas.DrawPath(head, _fill);
+        Twin(canvas, x, y, radius * 0.3f);
+    }
+
+    // Two triangles pointing back: not every font has the sign.
+    private void Twin(Canvas canvas, float x, float y, float size)
+    {
+        using var path = new Android.Graphics.Path();
+        foreach (var from in new[] { x - size, x })
+        {
+            path.MoveTo(from, y);
+            path.LineTo(from + size, y - size * 0.7f);
+            path.LineTo(from + size, y + size * 0.7f);
+            path.Close();
+        }
+        _fill.Color = Android.Graphics.Color.Argb(235, 255, 255, 255);
+        canvas.DrawPath(path, _fill);
     }
 
     private bool _shows = true;
@@ -290,6 +404,7 @@ public sealed class PadView : View
         for (var i = 0; i < row.Count; i++) Pill(row[i], w / 2 + (i - (row.Count - 1) / 2f) * 68, bottom, 30, 16);
 
         Add(Kind.Menu, w / 2, upright ? top : 30, 18);
+        Add(Kind.Rewind, w / 2 + 52, upright ? top : 30, 18);
 
         _defaults.Clear();
         _defaults.AddRange(_controls);
@@ -304,6 +419,7 @@ public sealed class PadView : View
         foreach (var c in _controls)
         {
             if (!_editing && (c.Kind == Kind.Menu ? !MenuShown : !ShowsControls)) continue;
+            if (c.Kind == Kind.Rewind && !CanRewind) continue;
             switch (c.Kind)
             {
                 case Kind.Dpad:
@@ -315,12 +431,16 @@ public sealed class PadView : View
                 case Kind.RightStick:
                     Knob(canvas, c, _state.RightX, _state.RightY, alpha);
                     break;
+                case Kind.Rewind:
+                    Button(canvas, c, _holding >= 0, alpha);
+                    break;
                 default:
                     Button(canvas, c, c.Kind == Kind.Button && (_down & 1 << (int)c.Button) != 0, alpha);
                     break;
             }
         }
         if (_editing && _chosen >= 0) Outline(canvas, _controls[_chosen]);
+        if (_turning) Wheel(canvas);
     }
 
     private void Outline(Canvas canvas, Control c)
@@ -337,7 +457,7 @@ public sealed class PadView : View
     private void Button(Canvas canvas, Control c, bool pressed, float alpha)
     {
         // Action buttons have pictures; every other button is drawn here, so that they all match.
-        var name = c.Wide > 0 || c.Kind == Kind.Menu ? null : c.Label switch
+        var name = c.Wide > 0 || c.Kind is Kind.Menu or Kind.Rewind ? null : c.Label switch
         {
             "A" or "B" or "C" or "D" or "X" or "Y" or "Z" or "1" or "2" or "I" or "II" => c.Label,
             "✕" => "cross", "○" => "circle", "□" => "square", "△" => "triangle",
@@ -368,6 +488,12 @@ public sealed class PadView : View
             for (var line = -1; line <= 1; line++)
                 canvas.DrawLine(c.X - c.Radius * 0.45f, c.Y + line * c.Radius * 0.3f, c.X + c.Radius * 0.45f,
                     c.Y + line * c.Radius * 0.3f, _ring);
+            return;
+        }
+        if (c.Kind == Kind.Rewind)
+        {
+            canvas.DrawCircle(c.X, c.Y, c.Radius, _ring);
+            Twin(canvas, c.X, c.Y, c.Radius * 0.55f);
             return;
         }
         // The pictures keep an empty margin around the button, so they are drawn larger than it.
@@ -455,17 +581,29 @@ public sealed class PadView : View
         // Any touch, a swipe in from the edge for the navigation bar included.
         if (!_shows && action is MotionEventActions.Down) Peek();
 
-        if (action is MotionEventActions.Down or MotionEventActions.Cancel) _held.Clear();
-        if (lifted >= 0) _held.Remove(e.GetPointerId(lifted));
-        else if (action is MotionEventActions.Down or MotionEventActions.PointerDown && ShowsControls)
+        if (action is MotionEventActions.Down or MotionEventActions.Cancel)
+        {
+            _held.Clear();
+            StopRewind(_holding);
+            StopRewind(_wheel);
+        }
+        if (lifted >= 0)
+        {
+            _held.Remove(e.GetPointerId(lifted));
+            StopRewind(e.GetPointerId(lifted));
+        }
+        else if (action is MotionEventActions.Down or MotionEventActions.PointerDown
+            && !StartRewind(e.GetPointerId(e.ActionIndex), e.GetX(e.ActionIndex), e.GetY(e.ActionIndex)) && ShowsControls)
             Grab(e.GetPointerId(e.ActionIndex), e.GetX(e.ActionIndex), e.GetY(e.ActionIndex));
+        if (action == MotionEventActions.Move && _wheel >= 0 && e.FindPointerIndex(_wheel) is var turner and >= 0)
+            Turn(e.GetX(turner), e.GetY(turner));
 
         var buttons = 0;
         short lx = 0, ly = 0, rx = 0, ry = 0;
         if (action != MotionEventActions.Cancel && ShowsControls)
             for (var i = 0; i < e.PointerCount; i++)
             {
-                if (i == lifted) continue;
+                if (i == lifted || e.GetPointerId(i) == _holding || e.GetPointerId(i) == _wheel) continue;
                 float x = e.GetX(i), y = e.GetY(i);
                 if (!_held.TryGetValue(e.GetPointerId(i), out var held))
                 {

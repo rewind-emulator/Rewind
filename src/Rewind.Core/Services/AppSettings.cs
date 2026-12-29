@@ -29,6 +29,10 @@ public partial class AppSettings : ObservableObject
     [ObservableProperty] private double _touchOpacity = 0.6;
     [ObservableProperty] private bool _touchHaptics = true;
 
+    // Rewind: on, and how much memory it may take
+    [ObservableProperty] private bool _rewind = true;
+    [ObservableProperty] private int _rewindMemory = 96;
+
     // How Xbox and Xbox 360 games run: see the constants
     public const string RunsInCore = "Core inside Rewind", RunsInWindow = "Emulator in its own window",
         RunsEmbedded = "Emulator inside Rewind's window";
@@ -74,6 +78,7 @@ public partial class AppSettings : ObservableObject
         XboxMode = o.XboxMode; Xbox360Mode = o.Xbox360Mode;
         if (o.PlayInsideWindow) XboxMode = Xbox360Mode = RunsEmbedded;
         TouchScale = o.TouchScale; TouchOpacity = o.TouchOpacity; TouchHaptics = o.TouchHaptics;
+        Rewind = o.Rewind; RewindMemory = o.RewindMemory;
         Volume = o.Volume; Muted = o.Muted; LatencyMs = o.LatencyMs;
     }
 

@@ -68,6 +68,13 @@ public sealed class ArtService : IDisposable
         if (_settings.DownloadArt) _ = EnsureAsync(game);
     }
 
+    /// <summary>Looks again for pictures of a game that has a new name.</summary>
+    public void Retry(GameItem game)
+    {
+        _store.ForgetMissing(game.Id);
+        if (_settings.DownloadArt) _ = EnsureAsync(game);
+    }
+
     private void RefreshAll(string gameId)
     {
         foreach (var item in _items.Where(g => g.Id == gameId)) Refresh(item);

@@ -168,7 +168,7 @@ public sealed class RemoteSession : ICoreSession
     public bool SetCheat(int index, bool enabled, string code)
         => Ask(9, w => { w.Write(index); w.Write(enabled ? 1 : 0); Block(w, Encoding.UTF8.GetBytes(code)); });
 
-    public byte[]? SaveState() => Call(4, null, Block) is { Length: > 0 } state ? state : null;
+    public byte[]? SaveState(byte[]? reuse = null) => Call(4, null, Block) is { Length: > 0 } state ? state : null;
     public bool LoadState(byte[] state) => Ask(5, w => Block(w, state));
     public byte[]? ReadMemory(CoreMemory region) => Call(10, w => w.Write((int)region), Block) is { Length: > 0 } memory ? memory : null;
     public bool WriteMemory(CoreMemory region, byte[] data) => Ask(11, w => { w.Write((int)region); Block(w, data); });

@@ -79,7 +79,8 @@ public sealed class SettingsPage : ContentPage
             Row("Scaling", null, Choice(video.ScalingModes, nameof(AppSettings.Scaling))),
             Row("Filter", null, Choice(video.Filters, nameof(AppSettings.Filter))),
             Row("Mute", null, Toggle(nameof(AppSettings.Muted))),
-            Row("Volume", null, volume));
+            Row("Volume", null, volume),
+            Row("Rewind", "Hold ⏪, or turn a finger on the picture: left goes back. Up to PS1 and N64", Toggle(nameof(AppSettings.Rewind))));
 
         Group("Touch controls",
             Row("Size", null, Range(nameof(AppSettings.TouchScale), 0.7, 1.3)),

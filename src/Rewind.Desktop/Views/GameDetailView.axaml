@@ -78,6 +78,17 @@
               </Grid>
             </Border>
 
+            <!-- Name -->
+            <Border Classes="card" Padding="22">
+              <StackPanel Spacing="10">
+                <TextBlock Text="NAME" Classes="muted small" />
+                <DockPanel>
+                  <Button DockPanel.Dock="Right" Classes="ghost" Content="Save name" Margin="10,0,0,0" Command="{Binding SaveNameCommand}" />
+                  <TextBox Text="{Binding Name}" Watermark="Empty: the file's own name" />
+                </DockPanel>
+              </StackPanel>
+            </Border>
+
             <!-- Pictures -->
             <Border Classes="card" Padding="22" IsVisible="{Binding CanChooseCover}">
               <StackPanel Spacing="10">

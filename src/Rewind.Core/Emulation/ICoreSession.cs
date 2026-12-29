@@ -25,7 +25,8 @@ public interface ICoreSession : IDisposable
     int Disc { get; }
     bool InsertDisc(int index);
     int AddDisc(string path);
-    byte[]? SaveState();
+    /// <param name="reuse">Filled and returned when it is the right size, so nothing new is made.</param>
+    byte[]? SaveState(byte[]? reuse = null);
     bool LoadState(byte[] state);
     byte[]? ReadMemory(CoreMemory region);
     bool WriteMemory(CoreMemory region, byte[] data);

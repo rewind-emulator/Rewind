@@ -230,7 +230,9 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
             _createAudio is null ? null : rate => _createAudio(rate, latency),
             _settings.Muted ? 0f : (float)(_settings.Volume / 100), latency, Game.System == "Nintendo 64",
             $"{component.Key} {component.Installed!.Id}".Trim(),
-            _gamepads, !StickSystems.Contains(Game.System), component.Key, OptionStore.Merged(component.Key, Game.Id)) { IsPaused = IsPaused };
+            _gamepads, !StickSystems.Contains(Game.System), component.Key, OptionStore.Merged(component.Key, Game.Id),
+            _settings.Rewind && !HeavySystems.Contains(Game.System) ? _settings.RewindMemory : 0) { IsPaused = IsPaused };
+        Runner.RewindChanged += () => OnUi(() => OnPropertyChanged(nameof(CanRewind)));
         Runner.Failed += message => OnUi(() => ScreenMessage = message);
         Runner.Status += message => OnUi(() => StatusMessage = message);
         StatusMessage = Game.System == "Nintendo 64"
@@ -240,6 +242,7 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(CanControl));
         OnPropertyChanged(nameof(ShowPauseMenu));
         OnPropertyChanged(nameof(Runner));
+        OnPropertyChanged(nameof(CanRewind));
     }
 
     // Runner events arrive on the emulation thread.
@@ -271,8 +274,17 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
 
     partial void OnIsPausedChanged(bool value)
     {
-        if (Runner is not null) Runner.IsPaused = value;
+        if (Runner is null) return;
+        Runner.IsPaused = value;
+        // A button let go over the menu is never heard of.
+        if (value) Runner.Rewinding = Runner.Scrubbing = false;
     }
+
+    // Their states are tens of megabytes: taking one every moment would stop the game.
+    private static readonly string[] HeavySystems =
+        { "PlayStation 2", "PlayStation 3", "PSP", "Dreamcast", "GameCube", "Wii", "Xbox", "Xbox 360" };
+
+    public bool CanRewind => Runner is { CanRewind: true };
 
     [RelayCommand] private void Back() => _nav.ExitGame();
     [RelayCommand] private void TogglePause() => IsPaused = !IsPaused;

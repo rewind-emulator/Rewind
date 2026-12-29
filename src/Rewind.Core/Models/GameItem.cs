@@ -8,7 +8,7 @@ public partial class GameItem : ObservableObject
 {
     public GameItem(string title, string system, string coverColor, int playMinutes, DateTime? lastPlayed, bool favorite, SyncState sync)
     {
-        Title = title;
+        _title = title;
         System = system;
         CoverColor = coverColor;
         PlayMinutes = playMinutes;
@@ -17,7 +17,8 @@ public partial class GameItem : ObservableObject
         _sync = sync;
     }
 
-    public string Title { get; }
+    /// <summary>The name shown; the user may change it.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Initial))] private string _title;
     public string? RomPath { get; init; }
     public string Id { get; init; } = "";
     /// <summary>The ID stored inside an Xbox or Xbox 360 game, which is how its pictures are found.</summary>

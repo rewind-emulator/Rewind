@@ -9,6 +9,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ImplicitUsings>enable</ImplicitUsings>
     <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
+    <ApplicationIcon>Assets\rewind.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
@@ -31,6 +32,7 @@
   <ItemGroup>
     <AvaloniaResource Include="Assets\Prompts\**\*.png" />
     <AvaloniaResource Include="Assets\Systems\*.png" />
+    <AvaloniaResource Include="Assets\rewind.ico" />
   </ItemGroup>
 
   <ItemGroup>

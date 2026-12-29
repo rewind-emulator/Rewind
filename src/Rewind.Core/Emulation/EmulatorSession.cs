@@ -106,11 +106,11 @@ public sealed class EmulatorSession : ICoreSession
     public bool InsertDisc(int index) => NativeMethods.Rewind_InsertDisc(Handle, index);
     public int AddDisc(string path) => NativeMethods.Rewind_AddDisc(Handle, path);
 
-    public byte[]? SaveState()
+    public byte[]? SaveState(byte[]? reuse = null)
     {
         var size = NativeMethods.Rewind_GetStateSize(Handle);
         if (size <= 0) return null;
-        var buffer = new byte[size];
+        var buffer = reuse?.Length == size ? reuse : new byte[size];
         return NativeMethods.Rewind_SaveState(Handle, buffer, size) ? buffer : null;
     }
 
