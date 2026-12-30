@@ -25,7 +25,7 @@ public static class ComponentCatalog
         // Sony
         Core("pcsx_rearmed", "PCSX ReARMed", "GPL-2.0", "Works without a BIOS; a real PlayStation BIOS makes it more accurate.", "PlayStation"),
         Core("pcsx2", "PCSX2", "GPL-3.0", "Needs a PlayStation 2 BIOS. Heavy: wants a fast computer and a graphics card.", "PlayStation 2"),
-        Core("ppsspp", "PPSSPP", "GPL-2.0+", "Also needs PPSSPP's assets folder, which Rewind does not fetch yet.", "PSP"),
+        Core("ppsspp", "PPSSPP", "GPL-2.0+", "PPSSPP's fonts and other files are downloaded with the first PSP game.", "PSP"),
         // Sega
         Core("gearsystem", "Gearsystem", "GPL-3.0", "", "Master System", "Game Gear", "SG-1000"),
         Core("blastem", "BlastEm", "GPL-3.0", "", "Genesis"),

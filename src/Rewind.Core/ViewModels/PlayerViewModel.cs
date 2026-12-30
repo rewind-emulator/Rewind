@@ -239,6 +239,11 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
             ? "Arrows: stick · X: A · Z: B · Space: Z trigger · I J K L: C buttons"
             : "Keys are set in Settings > Controls.";
         if (_gamepads?.Names is { Count: > 0 } names) StatusMessage = "Controller: " + string.Join(", ", names);
+        if (component.Key == "ppsspp" && !PspAssets.Present)
+        {
+            StatusMessage = "PSP fonts are still downloading: start the game again if text is missing.";
+            _ = PspAssets.EnsureAsync();
+        }
         OnPropertyChanged(nameof(CanControl));
         OnPropertyChanged(nameof(ShowPauseMenu));
         OnPropertyChanged(nameof(Runner));
@@ -286,7 +291,22 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
 
     public bool CanRewind => Runner is { CanRewind: true };
 
-    [RelayCommand] private void Back() => _nav.ExitGame();
+    /// <summary>Set while the place is being saved on the way out: nothing else is to be done meanwhile.</summary>
+    [ObservableProperty] private bool _isSaving;
+
+    [RelayCommand]
+    private async Task BackAsync()
+    {
+        if (IsSaving) return;
+        if (Runner is { WillSave: true } runner)
+        {
+            IsSaving = true;
+            await runner.SaveBeforeLeaving();
+            IsSaving = false;
+            if (_closed) return; // left some other way meanwhile
+        }
+        _nav.ExitGame();
+    }
     [RelayCommand] private void TogglePause() => IsPaused = !IsPaused;
 
     public void Dispose()

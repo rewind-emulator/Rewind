@@ -26,7 +26,23 @@ public sealed record LibraryEntry
     public int Schema { get; init; }
 }
 
-public sealed record ScanResult(List<LibraryEntry> Games, int Unrecognized);
+/// <param name="Unrecognized">Disc images whose console could not be told.</param>
+/// <param name="Damaged">Files that could not be read.</param>
+/// <param name="Archives">How many .7z and .rar files were passed over; they are not opened.</param>
+public sealed record ScanResult(List<LibraryEntry> Games, List<string> Unrecognized, List<string> Damaged, int Archives)
+{
+    /// <summary>What was left out and why, naming the files; empty when nothing was.</summary>
+    public string Notice()
+    {
+        static string Names(List<string> paths) => string.Join(", ", paths.Take(3).Select(Path.GetFileName))
+            + (paths.Count > 3 ? $" and {paths.Count - 3} more" : "");
+        var parts = new List<string>();
+        if (Damaged.Count > 0) parts.Add($"Damaged or incomplete: {Names(Damaged)}.");
+        if (Unrecognized.Count > 0) parts.Add($"Console unknown (put in a folder named after it): {Names(Unrecognized)}.");
+        if (Archives > 0) parts.Add($"{Archives} .7z or .rar {(Archives == 1 ? "file" : "files")} skipped: extract to play.");
+        return string.Join(" ", parts);
+    }
+}
 
 /// <summary>Walks the library folders. Only new or changed files are opened.</summary>
 public static class LibraryScanner
@@ -40,6 +56,8 @@ public static class LibraryScanner
                           .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
         var found = new Dictionary<string, LibraryEntry>(StringComparer.OrdinalIgnoreCase);
         var unrecognized = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var damaged = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var archives = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var root in folders.Where(Directory.Exists))
         foreach (var (path, game) in Candidates(root))
@@ -58,6 +76,7 @@ public static class LibraryScanner
                 var identified = game ?? GameIdentifier.Identify(path, root);
                 if (identified is null)
                 {
+                    if (System.IO.Path.GetExtension(path).ToLowerInvariant() is ".7z" or ".rar") archives.Add(path);
                     if (System.IO.Path.GetExtension(path).ToLowerInvariant() is ".iso" or ".chd" or ".cue" or ".rvz" or ".cso")
                         unrecognized.Add(path);
                     continue;
@@ -85,7 +104,7 @@ public static class LibraryScanner
             {
                 // A broken or locked file is skipped. If we knew it already, keep what we knew.
                 if (old is not null) found[path] = old with { IsMissing = false };
-                else unrecognized.Add(path);
+                else damaged.Add(path);
             }
         }
 
@@ -103,7 +122,8 @@ public static class LibraryScanner
             else found[old.Path] = old with { IsMissing = true };
         }
 
-        return new ScanResult(found.Values.OrderBy(g => g.Title, StringComparer.CurrentCultureIgnoreCase).ToList(), unrecognized.Count);
+        return new ScanResult(found.Values.OrderBy(g => g.Title, StringComparer.CurrentCultureIgnoreCase).ToList(), unrecognized.Order().ToList(),
+            damaged.Order().ToList(), archives.Count);
     }
 
     /// <summary>A missing game whose content is also somewhere else is not missing: the old place is forgotten.</summary>

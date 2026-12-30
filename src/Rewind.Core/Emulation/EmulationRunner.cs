@@ -66,6 +66,9 @@ public sealed class EmulationRunner : IDisposable
     /// <summary>Completes once the last save has been written.</summary>
     public Task Stopped => _stopped.Task;
 
+    /// <summary>Whether leaving now would save the place, which can take a while.</summary>
+    public bool WillSave => WorthKeeping;
+
     /// <summary>
     /// Makes the save on the way out now, while the game's screen is still there; done when the task is. Saving
     /// after the screen has gone crashed ARMSX2.
@@ -81,7 +84,8 @@ public sealed class EmulationRunner : IDisposable
             }
             finally { done.TrySetResult(); }
         });
-        return Task.WhenAny(done.Task, Stopped);
+        // Done only once it is on disk, so that "Saving" means what it says.
+        return Task.WhenAny(done.Task.ContinueWith(_ => _writing, TaskScheduler.Default).Unwrap(), Stopped);
     }
 
     /// <summary>

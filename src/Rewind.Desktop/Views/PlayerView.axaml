@@ -59,5 +59,13 @@
         </DockPanel>
       </Border>
     </StackPanel>
+
+    <!-- Over everything while the place is saved on the way out: nothing under it can be clicked. -->
+    <Border Background="#D9000000" IsVisible="{Binding IsSaving}">
+      <StackPanel Spacing="16" HorizontalAlignment="Center" VerticalAlignment="Center">
+        <ProgressBar IsIndeterminate="{Binding IsSaving}" Width="220" />
+        <TextBlock Text="Saving…" Foreground="White" FontSize="18" HorizontalAlignment="Center" />
+      </StackPanel>
+    </Border>
   </Grid>
 </UserControl>

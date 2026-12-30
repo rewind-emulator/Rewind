@@ -90,6 +90,7 @@ public sealed class SettingsPage : ContentPage
             Row("Filter", null, Choice(video.Filters, nameof(AppSettings.Filter))),
             Row("Mute", null, Toggle(nameof(AppSettings.Muted))),
             Row("Volume", null, volume),
+            Row("Save where you left off", "A save state on leaving a game, taken up again the next time", Toggle(nameof(AppSettings.SaveOnExit))),
             Row("Rewind", "Hold ⏪, or turn a finger on the picture: left goes back. Up to PS1 and N64", Toggle(nameof(AppSettings.Rewind))));
 
         Group("Touch controls",

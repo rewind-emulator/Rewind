@@ -43,6 +43,13 @@ public partial class MainViewModel : ObservableObject, INavigator
         _catalog = new GameCatalog(folderPicker);
         Art = new ArtService(new ArtStore(), settings);
         _catalog.Changed += () => Art.Attach(_catalog.Games);
+        // PSP games draw their text with files of PPSSPP's: fetched as soon as there is such a game.
+        void FetchForPsp()
+        {
+            if (_catalog.Games.Any(g => g.System == "PSP")) _ = Rewind.Core.Updates.PspAssets.EnsureAsync();
+        }
+        _catalog.Changed += FetchForPsp;
+        FetchForPsp();
         Art.Attach(_catalog.Games);
         var account = platform.Cloud;
         _sync = new SyncService(() => account is { IsSignedIn: true } ? account.Store : null);

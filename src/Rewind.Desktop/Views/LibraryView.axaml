@@ -17,7 +17,7 @@
           <TextBlock Text="{Binding Title}" Classes="h1" />
           <TextBlock Text="{Binding CountText}" Classes="muted" VerticalAlignment="Bottom" Margin="0,0,0,4" />
           <TextBlock Text="{Binding Catalog.StatusText}" Classes="muted small" VerticalAlignment="Bottom" Margin="8,0,0,5"
-                     MaxWidth="420" TextTrimming="CharacterEllipsis" />
+                     MaxWidth="420" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Catalog.StatusText}" />
         </StackPanel>
         <Grid ColumnDefinitions="*,190,Auto,Auto" ColumnSpacing="10">
           <TextBox Text="{Binding SearchText}" Watermark="Search games" Padding="14,11" />

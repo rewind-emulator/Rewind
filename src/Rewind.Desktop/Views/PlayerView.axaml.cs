@@ -235,7 +235,7 @@ public partial class PlayerView : UserControl
         if (_vm?.Runner is not { } runner) return;
         runner.FrameReady += OnFrame;
         // As on the phone: a game is taken up where it was left, and remembers where that is on the way out.
-        (runner.SaveOnExit, runner.ResumeOnStart) = (true, _vm?.FromStart != true);
+        (runner.SaveOnExit, runner.ResumeOnStart) = (_vm!.Settings.SaveOnExit, _vm.Settings.SaveOnExit && !_vm.FromStart);
         ApplyPicture();
         runner.Start();
         // A paused game sends no frames, so a new view shows the last one.
@@ -252,6 +252,8 @@ public partial class PlayerView : UserControl
 
     private void Forward(KeyEventArgs e, bool pressed)
     {
+        // Nothing is to be done while the place is being saved.
+        if (_vm?.IsSaving == true) { e.Handled = true; return; }
         // Esc pauses and resumes, and brings the bar up while paused.
         if (e.Key == Key.Escape)
         {

@@ -27,7 +27,9 @@ public sealed class SaveStore
     /// <summary>The state saved by itself on leaving; the numbered slots start at one.</summary>
     public const int AutoSlot = 0;
     /// <summary>True when the game was left somewhere it can be taken up again.</summary>
-    public static bool HasPlace(string gameId) => File.Exists(new SaveStore(gameId).StatePath(AutoSlot));
+    public static bool HasPlace(string gameId) => KeepsPlace && File.Exists(new SaveStore(gameId).StatePath(AutoSlot));
+    /// <summary>The user's setting. Off, nothing is offered to be taken up again.</summary>
+    public static bool KeepsPlace { get; set; } = true;
 
     public string StatePath(int slot) => Path.Combine(Folder, "states", $"slot{slot}.state");
     /// <summary>Notes which core build made a state.</summary>

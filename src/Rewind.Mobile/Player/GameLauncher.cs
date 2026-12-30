@@ -33,7 +33,7 @@ public static class GameLauncher
             _main.ExitGame();
             return problem;
         }
-        if (player.Runner is { } runner) (runner.ResumeOnStart, runner.SaveOnExit) = (resume, true);
+        if (player.Runner is { } runner) (runner.ResumeOnStart, runner.SaveOnExit) = (resume && _main.Settings.SaveOnExit, _main.Settings.SaveOnExit);
         var activity = Platform.CurrentActivity!;
         activity.StartActivity(new Intent(activity, typeof(PlayerActivity)));
         return null;

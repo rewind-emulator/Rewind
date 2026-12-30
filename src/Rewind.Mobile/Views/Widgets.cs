@@ -8,7 +8,7 @@ namespace Rewind.Mobile.Views;
 internal static class Widgets
 {
     /// <summary>Where the game was when it was last left, saved by itself.</summary>
-    public static bool CanResume(GameItem game) => File.Exists(new SaveStore(game.Id).StatePath(SaveStore.AutoSlot));
+    public static bool CanResume(GameItem game) => SaveStore.HasPlace(game.Id);
 
     /// <summary>Whether the screen lies on its side, where height is what there is little of.</summary>
     public static bool Flat

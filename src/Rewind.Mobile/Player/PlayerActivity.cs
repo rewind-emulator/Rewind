@@ -107,6 +107,7 @@ public sealed class PlayerActivity : ComponentActivity, InputManager.IInputDevic
         runner.Start();
         OnBackPressedDispatcher.AddCallback(this, new Back(() =>
         {
+            if (_leaving) return;
             if (editor.IsOpen) editor.Finish();
             else if (_menu is { IsOpen: true }) _menu.Back();
             else OpenMenu();
@@ -151,10 +152,24 @@ public sealed class PlayerActivity : ComponentActivity, InputManager.IInputDevic
     {
         if (_leaving) return;
         _leaving = true;
-        // A PS2 takes seconds to hand over its state: say so, so that it does not look stuck.
-        Android.Widget.Toast.MakeText(this, "Saving…", Android.Widget.ToastLength.Short)?.Show();
+        // A PS2 takes seconds to hand over its state: the screen darkens and takes no touch until it is done.
+        if (runner.WillSave) ShowSaving();
         await runner.SaveBeforeLeaving();
         Finish();
+    }
+
+    private void ShowSaving()
+    {
+        var cover = new LinearLayout(this) { Orientation = Orientation.Vertical, Clickable = true, Focusable = true };
+        cover.SetGravity(GravityFlags.Center);
+        cover.SetBackgroundColor(Android.Graphics.Color.Argb(217, 0, 0, 0));
+        var words = new TextView(this) { Text = "Saving…", TextSize = 18, Gravity = GravityFlags.Center };
+        words.SetTextColor(Android.Graphics.Color.White);
+        words.SetPadding(0, 32, 0, 0);
+        cover.AddView(new Android.Widget.ProgressBar(this), new LinearLayout.LayoutParams(-2, -2));
+        cover.AddView(words, new LinearLayout.LayoutParams(-2, -2));
+        AddContentView(cover, new ViewGroup.LayoutParams(-1, -1));
+        cover.RequestFocus();
     }
 
     protected override void OnResume()
@@ -206,6 +221,7 @@ public sealed class PlayerActivity : ComponentActivity, InputManager.IInputDevic
 
     public override bool DispatchKeyEvent(KeyEvent? e)
     {
+        if (_leaving) return true;
         if (e is not null && e.KeyCode == Keycode.ButtonMode)
         {
             if (e.Action == KeyEventActions.Up) OpenMenu();
@@ -223,5 +239,5 @@ public sealed class PlayerActivity : ComponentActivity, InputManager.IInputDevic
     }
 
     public override bool DispatchGenericMotionEvent(MotionEvent? e)
-        => e is not null && _menu is not { IsOpen: true } && GameLauncher.Pads.Move(e) || base.DispatchGenericMotionEvent(e);
+        => _leaving || e is not null && _menu is not { IsOpen: true } && GameLauncher.Pads.Move(e) || base.DispatchGenericMotionEvent(e);
 }

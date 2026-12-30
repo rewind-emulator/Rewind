@@ -105,8 +105,7 @@ public sealed partial class GameCatalog : ObservableObject
                 var changed = !merged.SequenceEqual(_entries);
                 _entries = merged;
                 if (changed) { Save(); Publish(); }
-                StatusText = result.Unrecognized == 0 ? "" : $"{result.Unrecognized} disc images could not be identified. "
-                    + "Put them in a folder named after their console.";
+                StatusText = result.Notice();
                 if (bios.Count > 0) StatusText = $"Found {bios.Count} BIOS file{(bios.Count == 1 ? "" : "s")} next to your games. " + StatusText;
             } while (_scanAgain);
         }

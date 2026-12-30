@@ -154,7 +154,7 @@ public partial class LibraryViewModel : ObservableObject
     [RelayCommand]
     private void PickMissing()
     {
-        foreach (var g in Games) g.IsPicked = g.IsMissing;
+        foreach (var g in Games.Where(g => g.IsMissing)) g.IsPicked = true;
         PicksChanged();
     }
 
