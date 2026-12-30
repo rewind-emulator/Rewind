@@ -99,7 +99,8 @@ public sealed partial class GameCatalog : ObservableObject
                 // Favorites and play dates may have changed while the scan ran.
                 var current = _entries.ToDictionary(e => e.Path, StringComparer.OrdinalIgnoreCase);
                 var merged = result.Games.Select(e => current.TryGetValue(e.Path, out var now)
-                    ? e with { Favorite = now.Favorite, LastPlayed = now.LastPlayed, CustomTitle = now.CustomTitle } : e).ToList();
+                    ? e with { Favorite = now.Favorite, LastPlayed = now.LastPlayed, CustomTitle = now.CustomTitle, Removed = now.Removed } : e).ToList();
+                merged = LibraryScanner.DropReplaced(merged);
 
                 var changed = !merged.SequenceEqual(_entries);
                 _entries = merged;
@@ -117,13 +118,35 @@ public sealed partial class GameCatalog : ObservableObject
     }
 
     /// <summary>Games on the list whose file is gone.</summary>
-    public int MissingCount => _entries.Count(e => e.IsMissing);
+    public int MissingCount => _entries.Count(e => e.IsMissing && !e.Removed);
 
     /// <summary>Takes every game whose file is gone off the list. Their saves stay on disk.</summary>
     public void RemoveMissing() => Drop(e => e.IsMissing);
 
     /// <summary>Takes one missing game off the list.</summary>
     public void RemoveMissing(GameItem game) => Drop(e => e.IsMissing && e.Path == game.RomPath);
+
+    /// <summary>
+    /// Takes games off the list. No file or save is deleted: a game whose file is there is remembered as removed,
+    /// so that the next scan does not bring it back.
+    /// </summary>
+    public void Remove(IEnumerable<GameItem> games)
+    {
+        var paths = games.Select(g => g.RomPath).ToHashSet();
+        _entries.RemoveAll(e => paths.Contains(e.Path) && e.IsMissing && !File.Exists(e.Path));
+        _entries = _entries.Select(e => paths.Contains(e.Path) ? e with { Removed = true } : e).ToList();
+        Save();
+        Publish();
+    }
+
+    public int RemovedCount => _entries.Count(e => e.Removed);
+
+    public void RestoreRemoved()
+    {
+        _entries = _entries.Select(e => e with { Removed = false }).ToList();
+        Save();
+        Publish();
+    }
 
     private void Drop(Predicate<LibraryEntry> gone)
     {
@@ -135,7 +158,7 @@ public sealed partial class GameCatalog : ObservableObject
 
     private void Publish()
     {
-        var games = _entries.Select(entry =>
+        var games = _entries.Where(e => !e.Removed).Select(entry =>
         {
             var item = new GameItem(entry.CustomTitle ?? entry.Title, entry.System, GameSystems.Find(entry.System)?.Color ?? "#495057",
                 0, entry.LastPlayed?.ToLocalTime(), entry.Favorite, SyncState.None)

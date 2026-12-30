@@ -10,7 +10,14 @@ public sealed class HomePage : ContentPage
     private readonly LibraryViewModel _all, _recent;
     private readonly GameSheet _sheet = new();
 
-    protected override bool OnBackButtonPressed() => _sheet.Back() || base.OnBackButtonPressed();
+    protected override bool OnBackButtonPressed()
+    {
+        if (!_all.Picking) return _sheet.Back() || base.OnBackButtonPressed();
+        _all.Picking = false;
+        return true;
+    }
+
+    private string? _heroShown, _chipsShown;
     private readonly ContentView _hero = new(), _chips = new();
     private readonly CollectionView _list;
 
@@ -32,15 +39,62 @@ public sealed class HomePage : ContentPage
             },
             Margin = new Thickness(8, 0),
         };
-        Widgets.Adapt(this, _list, () => new GameCard(Open));
+        Widgets.Adapt(this, _list, () => new GameCard(Open, Hold));
         SizeChanged += (_, _) => { if (_flat != Widgets.Flat) Reload(); };
-        Content = new Grid { Children = { _list, _sheet } };
+        var page = new Grid { RowDefinitions = { new(GridLength.Star), new(GridLength.Auto) } };
+        page.Add(_list, 0, 0);
+        page.Add(PickBar(), 0, 1);
+        page.Add(_sheet, 0, 0);
+        Grid.SetRowSpan(_sheet, 2);
+        Content = page;
         // Coming back from a game does not make the page "appear" again.
         Player.GameLauncher.Closed += Reload;
         all.Catalog.Changed += () => MainThread.BeginInvokeOnMainThread(Reload);
     }
 
-    private Task Open(GameItem game) => _sheet.OpenAsync(game, Reload);
+    private Task Open(GameItem game)
+    {
+        if (!_all.Picking) return _sheet.OpenAsync(game, Reload);
+        _all.TapCommand.Execute(game);
+        return Task.CompletedTask;
+    }
+
+    // A finger held on a game starts choosing, with that game.
+    private void Hold(GameItem game)
+    {
+        if (_sheet.IsVisible) return;
+        if (!_all.Picking) _all.Picking = true;
+        if (!game.IsPicked) _ = Open(game);
+    }
+
+    // Shown while several games are being chosen.
+    private View PickBar()
+    {
+        var remove = Theme.MakeButton("Remove", primary: true);
+        var cancel = Theme.MakeButton("Cancel");
+        cancel.Command = _all.TogglePickingCommand;
+        remove.Clicked += async (_, _) =>
+        {
+            var count = _all.PickedCount;
+            if (count > 0 && await DisplayAlertAsync("Remove from the list", $"Remove {count} games? Their files and saves are kept.", "Remove", "Cancel"))
+                _all.RemovePicked();
+        };
+        var bar = new Grid
+        {
+            ColumnDefinitions = { new(GridLength.Star), new(GridLength.Star) }, ColumnSpacing = 8, Padding = new Thickness(14, 8),
+            BackgroundColor = Theme.Bar, IsVisible = false,
+        };
+        bar.Add(cancel, 0, 0);
+        bar.Add(remove, 1, 0);
+        void Update()
+        {
+            bar.IsVisible = _all.Picking;
+            remove.Text = _all.RemoveText;
+        }
+        _all.PropertyChanged += (_, _) => Update();
+        Update();
+        return bar;
+    }
 
     private bool _flat;
 
@@ -49,12 +103,22 @@ public sealed class HomePage : ContentPage
         _flat = Widgets.Flat;
         _all.Refresh();
         _recent.Refresh();
-        _chips.Content = Widgets.Chips(_all.Systems, _all.SelectedSystem, system =>
+        // What has not changed is left alone, so the list stays where it was scrolled to.
+        var chips = string.Join('|', _all.Systems) + ">" + _all.SelectedSystem;
+        if (chips != _chipsShown)
         {
-            _all.SelectedSystem = system;
-            Reload();
-        });
-        _hero.Content = _recent.Games.FirstOrDefault() is { } last ? Hero(last) : null;
+            _chipsShown = chips;
+            _chips.Content = Widgets.Chips(_all.Systems, _all.SelectedSystem, system =>
+            {
+                _all.SelectedSystem = system;
+                Reload();
+            });
+        }
+        var last = _recent.Games.FirstOrDefault();
+        var hero = last is null ? "" : $"{last.Id}|{last.Title}|{last.CoverPath}|{last.LastPlayedText}|{Widgets.CanResume(last)}|{_flat}";
+        if (hero == _heroShown) return;
+        _heroShown = hero;
+        _hero.Content = last is null ? null : Hero(last);
         _hero.IsVisible = _hero.Content is not null;
     }
 

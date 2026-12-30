@@ -46,6 +46,10 @@ public partial class GameItem : ObservableObject
     [ObservableProperty]
     private bool _isSelected;
 
+    /// <summary>Marked while choosing several games at once.</summary>
+    [ObservableProperty]
+    private bool _isPicked;
+
     public bool HasSyncBadge => Sync != SyncState.None;
     public bool IsSynced => Sync == SyncState.Synced;
     public bool IsUploading => Sync == SyncState.Uploading;

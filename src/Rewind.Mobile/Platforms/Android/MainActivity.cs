@@ -30,6 +30,22 @@ public class MainActivity : MauiAppCompatActivity
         return _back.Task;
     }
 
+    protected override void OnCreate(Android.OS.Bundle? savedInstanceState)
+    {
+        base.OnCreate(savedInstanceState);
+        // MAUI's bar behind the status bar keeps the manifest's colour. Pages make new ones as they open.
+        Window!.DecorView.ViewTreeObserver!.GlobalLayout += (_, _) => PaintAppBars(Window!.DecorView);
+    }
+
+    private static void PaintAppBars(Android.Views.View view)
+    {
+        if (view is Google.Android.Material.AppBar.AppBarLayout)
+            view.SetBackgroundColor(Android.Graphics.Color.ParseColor(Rewind.Mobile.Theme.Current.Surface));
+        else if (view is Android.Views.ViewGroup group)
+            for (var i = 0; i < group.ChildCount; i++)
+                PaintAppBars(group.GetChildAt(i)!);
+    }
+
     protected override void OnActivityResult(int requestCode, Result resultCode, Intent? data)
     {
         base.OnActivityResult(requestCode, resultCode, data);
@@ -39,9 +55,15 @@ public class MainActivity : MauiAppCompatActivity
     }
 
     // On its side the phone has little height: the status bar gives its row to the app.
-    private void FitBars()
+    // The system's bars take the theme's colours too, or a dark app sits above a white strip.
+    public void FitBars()
     {
+        var back = Android.Graphics.Color.ParseColor(Rewind.Mobile.Theme.Current.Surface);
+        Window!.SetStatusBarColor(back);
+        Window.SetNavigationBarColor(Android.Graphics.Color.ParseColor(Rewind.Mobile.Theme.Current.Bar));
+        if (OperatingSystem.IsAndroidVersionAtLeast(29)) Window.NavigationBarContrastEnforced = false;
         var bars = WindowCompat.GetInsetsController(Window!, Window!.DecorView)!;
+        bars.AppearanceLightStatusBars = bars.AppearanceLightNavigationBars = !Rewind.Mobile.Theme.Current.Dark;
         bars.SystemBarsBehavior = WindowInsetsControllerCompat.BehaviorShowTransientBarsBySwipe;
         if (Resources!.Configuration!.Orientation == Android.Content.Res.Orientation.Landscape)
             bars.Hide(WindowInsetsCompat.Type.StatusBars());

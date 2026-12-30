@@ -3,6 +3,11 @@
              xmlns:app="using:Rewind.Desktop"
              x:Class="Rewind.Desktop.Views.LibraryView"
              Classes="arrive">
+  <UserControl.Styles>
+    <Style Selector="Grid.art.missing">
+      <Setter Property="Opacity" Value="0.3" />
+    </Style>
+  </UserControl.Styles>
   <Grid ColumnDefinitions="*,330">
     <DockPanel Margin="36,32,16,0">
       <StackPanel DockPanel.Dock="Top" Spacing="18" Margin="0,0,0,24">
@@ -23,6 +28,13 @@
           <Button Grid.Column="3" Classes="ghost" Content="Rescan" Padding="16,11"
                   IsVisible="{Binding !HasNoFolders}" Command="{Binding Catalog.ScanCommand}" />
         </Grid>
+        <!-- Only while choosing several games: started by holding one, Ctrl or Shift with a click, or the right-click menu. -->
+        <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding Picking}">
+          <Button Classes="ghost" Content="Cancel  (Esc)" Padding="14,7" Command="{Binding TogglePickingCommand}" />
+          <Button Classes="ghost" Content="Select missing" Padding="14,7" Command="{Binding PickMissingCommand}" />
+          <Button Classes="accent" Content="{Binding RemoveText}" Padding="14,7" Command="{Binding ConfirmRemoveCommand}" />
+          <TextBlock Text="Ctrl+A selects all. Files and saves are kept." Classes="muted small" VerticalAlignment="Center" />
+        </StackPanel>
       </StackPanel>
 
       <Grid>
@@ -39,10 +51,12 @@
             <ItemsControl.ItemTemplate>
               <DataTemplate>
                 <Button Classes="plain" Width="172" Margin="0,0,18,20" ToolTip.Tip="{Binding Title}"
-                        Command="{Binding $parent[ItemsControl].DataContext.SelectCommand}"
+                        Command="{Binding $parent[ItemsControl].DataContext.TapCommand}"
                         CommandParameter="{Binding}">
                   <Border Classes="cover tile" Classes.selected="{Binding IsSelected}" Classes.art="{Binding HasCover}">
                     <Grid>
+                     <!-- A game whose file is gone is drawn grey. -->
+                     <Grid Classes="art" Classes.missing="{Binding IsMissing}">
 <Border Background="{Binding CoverColor}" IsVisible="{Binding !HasCover}" />
                       <Border Classes="backdrop" IsVisible="{Binding HasCover}"><Border.Background><ImageBrush Stretch="UniformToFill" Source="{Binding CoverPath, Converter={x:Static app:PathToBitmapConverter.Instance}, ConverterParameter=24}" /></Border.Background></Border>
                       <Border CornerRadius="{DynamicResource CardRadius}" IsVisible="{Binding HasCover}"><Border.Background><ImageBrush Stretch="Uniform" Source="{Binding CoverPath, Converter={x:Static app:PathToBitmapConverter.Instance}, ConverterParameter=400}" /></Border.Background></Border>
@@ -61,6 +75,13 @@
                                    TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" HorizontalAlignment="Left" />
                         <TextBlock Text="{Binding System}" Foreground="#CCFFFFFF" FontSize="11" HorizontalAlignment="Left" />
                       </StackPanel>
+                     </Grid>
+                     <Border IsVisible="{Binding IsMissing}" Background="#99000000" VerticalAlignment="Center" Padding="0,6">
+                       <TextBlock Text="File not found" Foreground="White" FontSize="12" HorizontalAlignment="Center" />
+                     </Border>
+                     <Border IsVisible="{Binding IsPicked}" Background="#66000000" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="3" CornerRadius="{DynamicResource CardRadius}">
+                       <TextBlock Text="✓" Foreground="White" FontSize="42" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                     </Border>
                     </Grid>
                   </Border>
                 </Button>

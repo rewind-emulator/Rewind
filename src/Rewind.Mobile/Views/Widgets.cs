@@ -66,6 +66,29 @@ internal static class Widgets
         }
     }
 
+    /// <summary>
+    /// A tiny copy of a picture: stretched, it is soft by itself. For lists, where a live blur behind every
+    /// card costs a frame or more while scrolling.
+    /// </summary>
+    public static ImageSource? Soft(string picture)
+    {
+        try
+        {
+            var name = $"soft-{(uint)picture.GetHashCode(StringComparison.Ordinal):x}-{File.GetLastWriteTimeUtc(picture).Ticks:x}.png";
+            var small = System.IO.Path.Combine(FileSystem.CacheDirectory, name);
+            if (!File.Exists(small))
+            {
+                using var from = Android.Graphics.BitmapFactory.DecodeFile(picture, new Android.Graphics.BitmapFactory.Options { InSampleSize = 8 });
+                if (from is null) return null;
+                using var to = Android.Graphics.Bitmap.CreateScaledBitmap(from, 16, 22, true)!;
+                using var file = File.Create(small);
+                to.Compress(Android.Graphics.Bitmap.CompressFormat.Png!, 100, file);
+            }
+            return ImageSource.FromFile(small);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
+    }
+
     /// <summary>A picture out of focus, to lie behind something.</summary>
     public static Image Backdrop(string picture, double opacity)
     {

@@ -16,6 +16,8 @@ public sealed record LibraryEntry
     public long ModifiedAt { get; init; }
     public DateTime AddedAt { get; init; }
     public bool IsMissing { get; init; }
+    /// <summary>Taken off the list by the user; the file is left alone and scans do not bring it back.</summary>
+    public bool Removed { get; init; }
     public bool Favorite { get; init; }
     public DateTime? LastPlayed { get; init; }
     /// <summary>Xbox and Xbox 360: found inside the game.</summary>
@@ -73,6 +75,8 @@ public static class LibraryScanner
                     AddedAt = old?.AddedAt ?? DateTime.UtcNow,
                     Favorite = old?.Favorite ?? false,
                     LastPlayed = old?.LastPlayed,
+                    CustomTitle = old?.CustomTitle,
+                    Removed = old?.Removed ?? false,
                     TitleId = identified.TitleId,
                     Schema = CurrentSchema,
                 };
@@ -94,12 +98,30 @@ public static class LibraryScanner
             if (fresh.FirstOrDefault(g => g.Id == old.Id) is { } moved)
             {
                 fresh.Remove(moved);
-                found[moved.Path] = moved with { AddedAt = old.AddedAt, Favorite = old.Favorite, LastPlayed = old.LastPlayed, CustomTitle = old.CustomTitle };
+                found[moved.Path] = moved with { AddedAt = old.AddedAt, Favorite = old.Favorite, LastPlayed = old.LastPlayed, CustomTitle = old.CustomTitle, Removed = old.Removed };
             }
             else found[old.Path] = old with { IsMissing = true };
         }
 
         return new ScanResult(found.Values.OrderBy(g => g.Title, StringComparer.CurrentCultureIgnoreCase).ToList(), unrecognized.Count);
+    }
+
+    /// <summary>A missing game whose content is also somewhere else is not missing: the old place is forgotten.</summary>
+    public static List<LibraryEntry> DropReplaced(List<LibraryEntry> games)
+    {
+        foreach (var gone in games.Where(g => g.IsMissing).ToList())
+        {
+            var i = games.FindIndex(g => !g.IsMissing && g.Id == gone.Id);
+            if (i < 0) continue;
+            var here = games[i];
+            games[i] = here with
+            {
+                Favorite = here.Favorite || gone.Favorite, CustomTitle = here.CustomTitle ?? gone.CustomTitle,
+                LastPlayed = here.LastPlayed > gone.LastPlayed ? here.LastPlayed : gone.LastPlayed ?? here.LastPlayed,
+            };
+            games.Remove(gone);
+        }
+        return games;
     }
 
     /// <summary>

@@ -68,9 +68,19 @@ public sealed class SettingsPage : ContentPage
             CountMissing();
         };
 
+        var restore = new Button { BackgroundColor = Theme.Button, TextColor = Theme.Text, CornerRadius = 12 };
+        void CountRemoved()
+        {
+            restore.Text = $"Restore removed games ({catalog.RemovedCount})";
+            restore.IsVisible = catalog.RemovedCount > 0;
+        }
+        CountRemoved();
+        if (section == "Library") catalog.Changed += () => MainThread.BeginInvokeOnMainThread(CountRemoved);
+        restore.Clicked += (_, _) => catalog.RestoreRemoved();
+
         Group("Library",
             Row("Download box art", "Asking the picture databases tells them which games you have", Toggle(nameof(AppSettings.DownloadArt))),
-            folders, add, rescan, clean);
+            folders, add, rescan, clean, restore);
 
         var volume = new Slider { Minimum = 0, Maximum = 100, WidthRequest = 150, MinimumTrackColor = Theme.Accent, ThumbColor = Theme.Accent };
         volume.SetBinding(Slider.ValueProperty, nameof(AppSettings.Volume), BindingMode.TwoWay);

@@ -71,6 +71,7 @@ public partial class LibraryViewModel : ObservableObject
             OnPropertyChanged(nameof(SelectedSystem));
         }
         OnPropertyChanged(nameof(HasNoFolders));
+        PicksChanged();
         Refresh();
     }
 
@@ -89,13 +90,89 @@ public partial class LibraryViewModel : ObservableObject
             q = q.Where(g => g.Title.Contains(SearchText.Trim(), StringComparison.OrdinalIgnoreCase));
 
         var previous = SelectedGame?.RomPath;
-        Games.Clear();
-        foreach (var g in q) Games.Add(g);
+        // Filled again only when it differs: emptying a list sends it back to its top.
+        var next = q.ToList();
+        if (!next.SequenceEqual(Games))
+        {
+            Games.Clear();
+            foreach (var g in next) Games.Add(g);
+        }
 
         Select(Games.FirstOrDefault(g => g.RomPath == previous) ?? Games.FirstOrDefault());
 
         OnPropertyChanged(nameof(IsEmpty));
         OnPropertyChanged(nameof(CountText));
+    }
+
+    // ---- Choosing several games, to take them off the list ----
+
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(PickText))] private bool _picking;
+    private bool _asked;
+
+    private List<GameItem> Picked => _catalog.Games.Where(g => g.IsPicked).ToList();
+    public string PickText => Picking ? "Cancel" : "Select";
+    public int PickedCount => _catalog.Games.Count(g => g.IsPicked);
+    public string RemoveText => _asked ? $"Press again to remove {PickedCount}" : $"Remove ({PickedCount})";
+
+    partial void OnPickingChanged(bool value)
+    {
+        foreach (var g in _catalog.Games) g.IsPicked = false;
+        PicksChanged();
+    }
+
+    private void PicksChanged()
+    {
+        _asked = false;
+        OnPropertyChanged(nameof(PickedCount));
+        OnPropertyChanged(nameof(RemoveText));
+    }
+
+    [RelayCommand] private void TogglePicking() => Picking = !Picking;
+
+    [RelayCommand]
+    private void Tap(GameItem? game)
+    {
+        if (!Picking) { Select(game); return; }
+        if (game is null) return;
+        game.IsPicked = !game.IsPicked;
+        PicksChanged();
+        // The last mark taken away ends the choosing.
+        if (PickedCount == 0) Picking = false;
+    }
+
+    /// <summary>Starts choosing, if need be, and marks these.</summary>
+    public void Pick(IEnumerable<GameItem> games)
+    {
+        var wanted = games.ToList();
+        Picking = true;
+        foreach (var g in wanted) g.IsPicked = true;
+        PicksChanged();
+    }
+
+    public void Remove(GameItem game) => _catalog.Remove(new[] { game });
+
+    [RelayCommand]
+    private void PickMissing()
+    {
+        foreach (var g in Games) g.IsPicked = g.IsMissing;
+        PicksChanged();
+    }
+
+    public void RemovePicked()
+    {
+        var picked = Picked;
+        Picking = false;
+        if (picked.Count > 0) _catalog.Remove(picked);
+    }
+
+    // The desktop asks by wanting a second press.
+    [RelayCommand]
+    private void ConfirmRemove()
+    {
+        if (PickedCount == 0) return;
+        if (_asked) { RemovePicked(); return; }
+        _asked = true;
+        OnPropertyChanged(nameof(RemoveText));
     }
 
     [RelayCommand]

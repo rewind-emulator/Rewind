@@ -154,12 +154,20 @@ public sealed partial class FoldersSettingsViewModel : ObservableObject
             _asked = false;
             OnPropertyChanged(nameof(RemoveMissingText));
             OnPropertyChanged(nameof(HasMissing));
+            OnPropertyChanged(nameof(HasRemoved));
+            OnPropertyChanged(nameof(RestoreText));
         };
     }
 
     public GameCatalog Catalog { get; }
     public AppSettings Settings { get; }
     public IReadOnlyList<string> Folders => Catalog.Folders;
+
+    public bool HasRemoved => Catalog.RemovedCount > 0;
+    public string RestoreText => $"Restore removed games ({Catalog.RemovedCount})";
+
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    private void Restore() => Catalog.RestoreRemoved();
 
     private bool _asked;
     public bool HasMissing => Catalog.MissingCount > 0;

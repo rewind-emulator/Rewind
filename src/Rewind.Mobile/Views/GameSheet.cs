@@ -20,10 +20,11 @@ public sealed class GameSheet : Grid
     private readonly Grid _art = new() { WidthRequest = 64, HeightRequest = 84 };
     private readonly Button _favorite = Theme.MakeButton("");
     private readonly Button _details = Theme.MakeButton("Details");
-    private readonly Button _remove = Theme.MakeButton("Remove from the list (saves are kept)");
+    private readonly Button _remove = Theme.MakeButton("Remove from the list (file and saves are kept)");
     private readonly Label _message = new() { FontSize = 12, TextColor = Color.FromArgb("#FFB454") };
     private GameItem? _game;
     private Action? _closed;
+    private bool _changed; // only then is the page behind filled again
 
     public GameSheet()
     {
@@ -81,13 +82,16 @@ public sealed class GameSheet : Grid
         _remove.Clicked += async (_, _) =>
         {
             if (_game is null) return;
-            Player.GameLauncher.Main?.Catalog.RemoveMissing(_game);
+            _changed = true;
+            var game = _game;
             await CloseAsync();
+            Player.GameLauncher.Main?.Catalog.Remove(new[] { game });
         };
         _favorite.Clicked += async (_, _) =>
         {
             if (_game is null) return;
             _game.IsFavorite = !_game.IsFavorite;
+            _changed = true;
             Show();
             await Anim.Press(_favorite);
         };
@@ -147,7 +151,6 @@ public sealed class GameSheet : Grid
     {
         _title.Text = _game!.Title;
         _info.Text = _game.IsMissing ? $"{_game.System} · File not found" : $"{_game.System} · {_game.LastPlayedText}";
-        _remove.IsVisible = _game.IsMissing;
         _starts.IsVisible = !_game.IsMissing;
         _favorite.Text = _game.IsFavorite ? "★ Favorite" : "☆ Favorite";
         var resume = Widgets.CanResume(_game);
@@ -162,6 +165,7 @@ public sealed class GameSheet : Grid
     {
         _game = game;
         _closed = closed;
+        _changed = false;
         _message.Text = "";
         Show();
         IsVisible = true;
@@ -191,6 +195,6 @@ public sealed class GameSheet : Grid
         BlurPage(0);
         await Task.WhenAll(_shade.FadeToAsync(0, 180), _panel.TranslateToAsync(0, 420, 220, Easing.CubicIn));
         IsVisible = false;
-        _closed?.Invoke();
+        if (_changed) _closed?.Invoke();
     }
 }

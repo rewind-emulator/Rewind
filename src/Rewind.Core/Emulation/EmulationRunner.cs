@@ -97,9 +97,13 @@ public sealed class EmulationRunner : IDisposable
 
     // Larger states, or slower ones, would make the game stutter: rewind is then switched off for the game.
     private const int LargestState = 24 * 1048576;
-    private const double SlowestCapture = 14, StepMilliseconds = 50;
+    private const double SlowestCapture = 28, StepMilliseconds = 50;
 
     private RewindBuffer? _history;
+    // A moment is packed away from the game's thread; whoever touches the history next waits for it.
+    private Task _packing = Task.CompletedTask;
+    private double _packed;
+    private bool _travelled;
     private volatile bool _rewindHeld, _scrubbing;
     private int _scrub, _interval = 6, _sinceCapture, _captures;
     private double _cost;
@@ -122,20 +126,28 @@ public sealed class EmulationRunner : IDisposable
         if (_history is null || _resumePending || ++_sinceCapture < _interval) return;
         _sinceCapture = 0;
         var clock = Stopwatch.StartNew();
-        var state = session.SaveState(_history.Spare);
+        var history = _history;
+        _packing.Wait();
+        var state = session.SaveState(history.Spare);
         if (state is null || state.Length > LargestState)
         {
             StopRemembering(state is null ? "this emulator cannot save states" : "this game's states are too large");
             return;
         }
-        _history.Push(state);
+        _packing = Task.Run(() =>
+        {
+            var packing = Stopwatch.StartNew();
+            history.Push(state);
+            _packed = packing.Elapsed.TotalMilliseconds;
+        });
         var taken = clock.Elapsed.TotalMilliseconds;
         // The first one is slow for reasons of its own.
         if (++_captures == 1) return;
         _cost = _captures == 2 ? taken : _cost * 0.8 + taken * 0.2;
+        if (_captures == 10) Console.WriteLine($"RewindHistory: {state.Length / 1024} KB, save {taken:0.0} ms, pack {_packed:0.0} ms aside");
         if (_captures > 10 && _cost > SlowestCapture) { StopRemembering("too slow for this game"); return; }
         // Kept to about a millisecond a frame, on average.
-        _interval = Math.Clamp((int)Math.Ceiling(_cost), 6, 20);
+        _interval = Math.Clamp((int)Math.Ceiling(_cost), 6, 28);
     }
 
     private void StopRemembering(string why)
@@ -149,7 +161,9 @@ public sealed class EmulationRunner : IDisposable
     // A moment back (or as asked), run for one frame so that it can be seen.
     private void Travel(ICoreSession session, int steps)
     {
+        _packing.Wait();
         if (_history?.Move(steps) is not { } state) return;
+        _travelled = true;
         _resumePending = false;
         if (!session.LoadState(state)) return;
         session.RunFrame();
@@ -407,7 +421,7 @@ public sealed class EmulationRunner : IDisposable
                     continue;
                 }
                 Interlocked.Exchange(ref _scrub, 0);
-                _history?.DropAhead();
+                if (_travelled) { _history?.DropAhead(); _travelled = false; }
 
                 SendInput(session);
 

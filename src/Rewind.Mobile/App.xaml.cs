@@ -28,6 +28,7 @@ public partial class App : Application
             // The pages take their colours when they are made: make them again, back on Settings.
             Theme.Use(this, main.Settings);
             window.Page = new AppShell(main, openSettings: true);
+            (Platform.CurrentActivity as MainActivity)?.FitBars();
         };
         return window;
     }
