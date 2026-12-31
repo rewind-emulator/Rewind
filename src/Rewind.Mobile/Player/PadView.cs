@@ -183,6 +183,33 @@ public sealed class PadView : View
 
     private bool CanRewind => Runner is { CanRewind: true };
 
+    /// <summary>
+    /// Set for consoles with a touch screen: where on the picture a point of this view is. With inside, null for a
+    /// point beside the picture.
+    /// </summary>
+    public Func<float, float, bool, (short X, short Y)?>? PictureAt { get; set; }
+    private int _touch = -1; // the finger on the console's touch screen
+    private (short X, short Y) _touched;
+
+    // Takes a finger that comes down on the picture and on no button.
+    private bool StartTouch(int pointer, float x, float y)
+    {
+        if (PictureAt is null || _touch >= 0) return false;
+        if (ShowsControls && _controls.Any(c => c.Kind is Kind.Stick or Kind.RightStick or Kind.Dpad
+                ? (x - c.X) * (x - c.X) + (y - c.Y) * (y - c.Y) < c.Radius * c.Radius * 2.6f : Near(c, x, y))) return false;
+        if (PictureAt(x, y, true) is not { } at) return false;
+        (_touch, _touched) = (pointer, at);
+        Runner?.SetPointer(at.X, at.Y, true);
+        return true;
+    }
+
+    private void StopTouch(int pointer)
+    {
+        if (pointer != _touch) return;
+        _touch = -1;
+        Runner?.SetPointer(_touched.X, _touched.Y, false);
+    }
+
     // Takes the finger if it is one for rewinding.
     private bool StartRewind(int pointer, float x, float y)
     {
@@ -351,6 +378,12 @@ public sealed class PadView : View
         Arrange(w, h);
     }
 
+    // DS and 3DS show two screens one above the other: the buttons draw closer together to leave them room.
+    private static bool TwoScreens(string system) => system is "Nintendo DS" or "Nintendo 3DS";
+
+    /// <summary>How much of an upright phone the picture gets; the buttons have the rest.</summary>
+    public static float UprightShare(string system) => system switch { "Nintendo DS" => 0.66f, "Nintendo 3DS" => 0.63f, _ => 0.5f };
+
     // Two arrangements, upright and flat, in dp. Each side is one column: shoulders, then the d-pad or the action
     // buttons, then a stick towards the middle. The small buttons share one row at the bottom.
     private void Arrange(int width, int height)
@@ -363,7 +396,7 @@ public sealed class PadView : View
         // Shrunk on small screens, where the chosen size would make the groups run into each other.
         var fits = upright ? Math.Min(width / (393f * density), height / (800f * density))
             : Math.Min(width / (800f * density), height / (390f * density));
-        var u = density * Math.Min((float)_settings.TouchScale, fits * 1.1f);
+        var u = density * Math.Min((float)_settings.TouchScale, fits * 1.1f) * (TwoScreens(_system) ? 0.78f : 1);
         float w = width / u, h = height / u;
         var sticks = _design.Stick;
 
@@ -395,7 +428,7 @@ public sealed class PadView : View
             _controls.Add(new(Kind.Button, (w - edge + b.X) * u, (main + b.Y) * u, b.Radius * u, b.Label, b.Button, b.Color, Face: true));
 
         // Two shoulders a side at the top; a third (the stick clicks) goes down with the small buttons.
-        var top = upright ? Math.Max(h * 0.5f + 30, main - 130) : 36;
+        var top = upright ? Math.Max(h * UprightShare(_system) + 24, main - 130) : 36;
         for (var i = 0; i < Math.Min(2, _design.Left.Length); i++) Pill(_design.Left[i], 50 + i * 74, top, 33, 19);
         for (var i = 0; i < Math.Min(2, _design.Right.Length); i++) Pill(_design.Right[i], w - 50 - i * 74, top, 33, 19);
 
@@ -586,24 +619,34 @@ public sealed class PadView : View
             _held.Clear();
             StopRewind(_holding);
             StopRewind(_wheel);
+            StopTouch(_touch);
         }
         if (lifted >= 0)
         {
             _held.Remove(e.GetPointerId(lifted));
             StopRewind(e.GetPointerId(lifted));
+            StopTouch(e.GetPointerId(lifted));
         }
         else if (action is MotionEventActions.Down or MotionEventActions.PointerDown
+            && !StartTouch(e.GetPointerId(e.ActionIndex), e.GetX(e.ActionIndex), e.GetY(e.ActionIndex))
             && !StartRewind(e.GetPointerId(e.ActionIndex), e.GetX(e.ActionIndex), e.GetY(e.ActionIndex)) && ShowsControls)
             Grab(e.GetPointerId(e.ActionIndex), e.GetX(e.ActionIndex), e.GetY(e.ActionIndex));
         if (action == MotionEventActions.Move && _wheel >= 0 && e.FindPointerIndex(_wheel) is var turner and >= 0)
             Turn(e.GetX(turner), e.GetY(turner));
+
+        if (action == MotionEventActions.Move && _touch >= 0 && e.FindPointerIndex(_touch) is var finger and >= 0
+            && PictureAt?.Invoke(e.GetX(finger), e.GetY(finger), false) is { } moved)
+        {
+            _touched = moved;
+            Runner?.SetPointer(moved.X, moved.Y, true);
+        }
 
         var buttons = 0;
         short lx = 0, ly = 0, rx = 0, ry = 0;
         if (action != MotionEventActions.Cancel && ShowsControls)
             for (var i = 0; i < e.PointerCount; i++)
             {
-                if (i == lifted || e.GetPointerId(i) == _holding || e.GetPointerId(i) == _wheel) continue;
+                if (i == lifted || e.GetPointerId(i) == _holding || e.GetPointerId(i) == _wheel || e.GetPointerId(i) == _touch) continue;
                 float x = e.GetX(i), y = e.GetY(i);
                 if (!_held.TryGetValue(e.GetPointerId(i), out var held))
                 {

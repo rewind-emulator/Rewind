@@ -1,3 +1,4 @@
+using Rewind.Core.Services;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
@@ -33,10 +34,10 @@ public sealed class GameBarWindow : Window
         Height = BarHeight;
         Background = new SolidColorBrush(Color.Parse("#101216"));
 
-        var button = new Button { Content = "Close game", VerticalAlignment = VerticalAlignment.Center };
+        var button = new Button { Content = L.T("Close game"), VerticalAlignment = VerticalAlignment.Center };
         button.Classes.Add("ghost");
         button.Click += (_, _) => close();
-        var grow = new Button { Content = "Full screen", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
+        var grow = new Button { Content = L.T("Full screen"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
         grow.Classes.Add("ghost");
         grow.Click += (_, _) => fullScreen();
         var row = new DockPanel { Margin = new Thickness(20, 0) };

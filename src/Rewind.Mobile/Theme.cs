@@ -51,7 +51,7 @@ public static class Theme
 
     public static Microsoft.Maui.Controls.Button MakeButton(string text, bool primary = false) => new()
     {
-        Text = text, CornerRadius = 12, FontFamily = Font,
+        Text = L.T(text), CornerRadius = 12, FontFamily = Font,
         BackgroundColor = primary ? Accent : Button, TextColor = primary ? Colors.White : Text,
     };
 }

@@ -1,3 +1,4 @@
+using Rewind.Core.Services;
 using Rewind.Core.Library;
 using Rewind.Core.ViewModels;
 
@@ -12,7 +13,7 @@ public sealed class ConsolesPage : ContentPage
     public ConsolesPage(MainViewModel main)
     {
         _main = main;
-        Title = "Consoles";
+        Title = L.T("Consoles");
         Content = new ScrollView { Content = _rows };
     }
 

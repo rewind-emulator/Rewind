@@ -1,3 +1,4 @@
+using Rewind.Core.Services;
 using Rewind.Core.Emulation;
 using Rewind.Core.Models;
 
@@ -20,7 +21,7 @@ public sealed class GameDetailsPage : ContentPage
         rows.Add(new Label { Text = $"{game.System} · {game.PlayTimeText} · {game.LastPlayedText}", TextColor = Theme.Muted, HorizontalTextAlignment = TextAlignment.Center });
 
         Heading("Name");
-        var name = new Entry { Text = game.Title, Placeholder = "Empty: the file's own name" };
+        var name = new Entry { Text = game.Title, Placeholder = L.T("Empty: the file's own name") };
         var save = Theme.MakeButton("Save name");
         save.Clicked += (_, _) =>
         {
@@ -53,12 +54,12 @@ public sealed class GameDetailsPage : ContentPage
         settings.Clicked += async (_, _) =>
         {
             if (Player.GameLauncher.CoreFor(game.System) is { } core) await Navigation.PushAsync(new OptionsPage(core, game.Title, game.Id));
-            else await DisplayAlertAsync("Settings", "No emulator for this console.", "OK");
+            else await DisplayAlertAsync(L.T("Settings"), L.T("No emulator for this console."), L.T("OK"));
         };
         rows.Add(settings);
 
         Heading("Cheats");
-        var cheats = new Editor { Text = OptionStore.Get(scope, OptionStore.Cheats) ?? "", Placeholder = "One code per line", HeightRequest = 110 };
+        var cheats = new Editor { Text = OptionStore.Get(scope, OptionStore.Cheats) ?? "", Placeholder = L.T("One code per line"), HeightRequest = 110 };
         var keep = Theme.MakeButton("Save codes");
         keep.Clicked += (_, _) =>
         {
@@ -72,7 +73,7 @@ public sealed class GameDetailsPage : ContentPage
         rows.Add(new Label { Text = game.LocationText, FontSize = 11, TextColor = Theme.Muted, Margin = new Thickness(0, 14) });
         Content = new ScrollView { Content = rows };
 
-        void Heading(string text) => rows.Add(new Label { Text = text, Style = (Style)Application.Current!.Resources["Section"] });
+        void Heading(string text) => rows.Add(new Label { Text = L.T(text), Style = (Style)Application.Current!.Resources["Section"] });
     }
 
     private void Draw() => Widgets.Art(_art, _game, 64);

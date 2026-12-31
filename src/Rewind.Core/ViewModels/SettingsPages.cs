@@ -57,6 +57,12 @@ public partial class AppearanceViewModel : ObservableObject
     }
 
     public AppSettings Settings { get; }
+    public string[] Languages { get; } = L.Languages.Select(l => l.Name).ToArray();
+    public string Language
+    {
+        get => L.Languages.First(l => l.Code == L.Code).Name;
+        set { if (value is not null) Settings.Language = L.Languages.First(l => l.Name == value).Code; }
+    }
     public ObservableCollection<ThemeOption> Themes { get; }
     public ObservableCollection<LayoutOption> Layouts { get; }
 
@@ -74,11 +80,18 @@ public partial class AppearanceViewModel : ObservableObject
 
 public partial class VideoSettingsViewModel : ObservableObject
 {
-    public int[] RewindMemories { get; } = { 32, 64, 96, 128, 256 };
     public VideoSettingsViewModel(AppSettings settings) => Settings = settings;
     public AppSettings Settings { get; }
     public string[] ScalingModes { get; } = { "Fit to window", "Integer scale", "Stretch", "Original size" };
     public string[] Filters { get; } = { "Sharp pixels", "Smooth", "CRT scanlines" };
+}
+
+/// <summary>How games are run and kept: nothing about how they look or sound.</summary>
+public partial class PlayingSettingsViewModel : ObservableObject
+{
+    public PlayingSettingsViewModel(AppSettings settings) => Settings = settings;
+    public AppSettings Settings { get; }
+    public int[] RewindMemories { get; } = { 32, 64, 96, 128, 256 };
     /// <summary>Embedding another program's window is only possible on Windows.</summary>
     public string[] RunModes { get; } = OperatingSystem.IsWindows()
         ? new[] { AppSettings.RunsInCore, AppSettings.RunsInWindow, AppSettings.RunsEmbedded }
@@ -121,8 +134,8 @@ public partial class ControlsSettingsViewModel : ObservableObject
     }
 
     public string ControllerText => _gamepads?.Names is { Count: > 0 } names
-        ? string.Join("\n", names.Select((name, i) => $"Player {i + 1}: {name}"))
-        : "No controller connected. Plug one in; it works without any setup.";
+        ? string.Join("\n", names.Select((name, i) => L.F("Player {0}: {1}", i + 1, name)))
+        : L.T("No controller connected. Plug one in; it works without any setup.");
 
     public IReadOnlyList<BindingRow> Rows { get; }
 
@@ -164,7 +177,7 @@ public sealed partial class FoldersSettingsViewModel : ObservableObject
     public IReadOnlyList<string> Folders => Catalog.Folders;
 
     public bool HasRemoved => Catalog.RemovedCount > 0;
-    public string RestoreText => $"Restore removed games ({Catalog.RemovedCount})";
+    public string RestoreText => L.F("Restore removed games ({0})", Catalog.RemovedCount);
 
     [CommunityToolkit.Mvvm.Input.RelayCommand]
     private void Restore() => Catalog.RestoreRemoved();
@@ -172,8 +185,8 @@ public sealed partial class FoldersSettingsViewModel : ObservableObject
     private bool _asked;
     public bool HasMissing => Catalog.MissingCount > 0;
     public string RemoveMissingText => _asked
-        ? $"Press again to remove {Catalog.MissingCount} games (saves are kept)"
-        : $"Remove missing games ({Catalog.MissingCount})";
+        ? L.F("Press again to remove {0} games (saves are kept)", Catalog.MissingCount)
+        : L.F("Remove missing games ({0})", Catalog.MissingCount);
 
     [CommunityToolkit.Mvvm.Input.RelayCommand]
     private void RemoveMissing()
@@ -214,6 +227,7 @@ public partial class SettingsViewModel : ObservableObject
             new("Appearance", new AppearanceViewModel(settings)),
             new("Video", new VideoSettingsViewModel(settings)),
             new("Audio", new AudioSettingsViewModel(settings)),
+            new("Playing", new PlayingSettingsViewModel(settings)),
             new("Controls", new ControlsSettingsViewModel(bindings, gamepads)),
             new("Consoles", new ConsolesSettingsViewModel(updates)),
             new("Emulators & updates", updates),

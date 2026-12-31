@@ -10,7 +10,7 @@ namespace Rewind.Core.ViewModels;
 /// <summary>One console that has games in the library.</summary>
 public sealed record SystemTile(string Name, int Count, string Color)
 {
-    public string CountText => $"{Count} {(Count == 1 ? "game" : "games")}";
+    public string CountText => Count == 1 ? L.T("1 game") : L.F("{0} games", Count);
 }
 
 /// <summary>The consoles of the library; choosing one opens the library with only its games.</summary>

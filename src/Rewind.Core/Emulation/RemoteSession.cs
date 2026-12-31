@@ -160,6 +160,8 @@ public sealed class RemoteSession : ICoreSession
         (_axes[port, stick * 2], _axes[port, stick * 2 + 1]) = ((short)x, (short)y);
     }
 
+    public void SetPointer(int x, int y, bool pressed) { } // only Xbox games run this way
+
     private bool Ask(byte command, Action<BinaryWriter>? send = null) => Call(command, send, r => r.ReadInt32()) != 0;
 
     public bool Reset() => Ask(3);

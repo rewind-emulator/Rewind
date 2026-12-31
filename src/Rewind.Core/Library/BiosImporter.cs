@@ -17,22 +17,32 @@ public static class BiosImporter
         "sega_101.bin", "mpr-17933.bin", "bios_CD_U.bin", "bios_CD_E.bin", "bios_CD_J.bin", "bios_E.bin", "bios_U.bin", "bios_J.bin",
         "gba_bios.bin", "lynxboot.img", "disksys.rom", "bios.min", "scummvm.zip",
         "dc_boot.bin", "dc_flash.bin",
+        "tos.img", "ATARIBAS.ROM", "ATARIOSA.ROM", "ATARIOSB.ROM", "ATARIXL.ROM",
     };
 
     private static readonly string[] FolderNames = { "bios", "system", "firmware" };
 
-    /// <summary>Copies what is missing. Returns the names that were added.</summary>
-    public static IReadOnlyList<string> Import(IEnumerable<string> libraryFolders, string? systemFolder = null)
+    private static Dictionary<string, string> _seen = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>What the last look found: where it goes in the system folder, and the file it was.</summary>
+    public static IReadOnlyDictionary<string, string> Seen => _seen;
+
+    /// <summary>
+    /// Copies what is missing. Returns the names that were added. With a BIOS folder of the user's own, only that is
+    /// looked through; without, the games folders and any "BIOS" folder beside them.
+    /// </summary>
+    public static IReadOnlyList<string> Import(IEnumerable<string> libraryFolders, string? systemFolder = null, string? biosFolder = null)
     {
         systemFolder ??= SaveStore.SystemFolder;
         var added = new List<string>();
-        foreach (var folder in Places(libraryFolders))
+        var seen = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var folder in biosFolder is null ? Places(libraryFolders) : new[] { biosFolder }.Where(Directory.Exists))
         {
             IEnumerable<string> files;
             try
             {
                 files = Directory.EnumerateFiles(folder, "*", new EnumerationOptions
-                    { RecurseSubdirectories = true, MaxRecursionDepth = 3, IgnoreInaccessible = true }).ToList();
+                    { RecurseSubdirectories = true, MaxRecursionDepth = 12, IgnoreInaccessible = true }).ToList();
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { continue; }
 
@@ -42,9 +52,10 @@ public static class BiosImporter
 
                 // PlayStation 2: the PCSX2 core reads a folder of BIOS dumps and works out for itself which is which.
                 // They are only taken from a folder named PS2, because ".bin" alone could be anything.
-                if (IsPlayStation2Bios(file))
+                if (IsPlayStation2Bios(file, biosFolder))
                 {
                     var bios = Path.Combine(systemFolder, "pcsx2", "bios", name);
+                    seen.TryAdd(Path.GetRelativePath(systemFolder, bios), file);
                     if (File.Exists(bios)) continue;
                     try
                     {
@@ -61,6 +72,7 @@ public static class BiosImporter
                 if (XboxName(file) is { } wanted)
                 {
                     var xbox = Path.Combine(systemFolder, "xemu", wanted);
+                    seen.TryAdd(Path.GetRelativePath(systemFolder, xbox), file);
                     if (File.Exists(xbox)) continue;
                     try
                     {
@@ -72,10 +84,27 @@ public static class BiosImporter
                     continue;
                 }
 
+                // Vita3K installs Sony's firmware packages itself, from a folder of its own.
+                if (name.EndsWith(".pup", StringComparison.OrdinalIgnoreCase) && VitaName(name) is { } package)
+                {
+                    var vita = Path.Combine(systemFolder, "vita3k", package);
+                    seen.TryAdd(Path.GetRelativePath(systemFolder, vita), file);
+                    if (File.Exists(vita)) continue;
+                    try
+                    {
+                        Directory.CreateDirectory(Path.GetDirectoryName(vita)!);
+                        File.Copy(file, vita);
+                        added.Add(name);
+                    }
+                    catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+                    continue;
+                }
+
                 if (!PlayStation.IsMatch(name) && !Known.Contains(name)) continue;
 
                 // Flycast looks for its files in a folder of their own.
                 var target = Path.Combine(systemFolder, name.StartsWith("dc_", StringComparison.OrdinalIgnoreCase) ? "dc" : "", name.ToLowerInvariant());
+                seen.TryAdd(Path.GetRelativePath(systemFolder, target), file);
                 if (File.Exists(target)) continue;
                 try
                 {
@@ -86,7 +115,16 @@ public static class BiosImporter
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
             }
         }
+        _seen = seen;
         return added;
+    }
+
+    private static string? VitaName(string file)
+    {
+        var name = file.ToLowerInvariant();
+        if (name.Contains("preinst")) return "preinst.pup";
+        if (name.Contains("font")) return "font.pup";
+        return name is "firmware.pup" or "psp2updat.pup" ? "firmware.pup" : null;
     }
 
     private static string? XboxName(string file)
@@ -101,9 +139,24 @@ public static class BiosImporter
     private static readonly HashSet<string> PlayStation2Extensions = new(StringComparer.OrdinalIgnoreCase)
         { ".bin", ".rom", ".rom1", ".rom2", ".erom", ".nvm", ".mec" };
 
-    private static bool IsPlayStation2Bios(string file)
-        => string.Equals(Path.GetFileName(Path.GetDirectoryName(file)), "PS2", StringComparison.OrdinalIgnoreCase)
-           && PlayStation2Extensions.Contains(Path.GetExtension(file));
+    private static bool IsPlayStation2Bios(string file, string? biosFolder)
+        => InBiosFolder(file, biosFolder) || string.Equals(Path.GetFileName(Path.GetDirectoryName(file)), "PS2", StringComparison.OrdinalIgnoreCase)
+           && PlayStation2Extensions.Contains(Path.GetExtension(file))
+           // Elsewhere, by name and size: a PlayStation 2 BIOS is 4 MB, a PlayStation one an eighth of that.
+           || PlayStation2Dump.IsMatch(Path.GetFileName(file)) && new FileInfo(file).Length == 4 * 1024 * 1024;
+
+    private static readonly Regex PlayStation2Dump = new(@"^(ps2|scph).*\.bin$", RegexOptions.IgnoreCase);
+
+    // In the folder the user called their BIOS folder, a 4 MB dump is a PlayStation 2's whatever it is named,
+    // and the small files of the same name go with it.
+    private static bool InBiosFolder(string file, string? biosFolder)
+    {
+        if (biosFolder is null || !file.StartsWith(Path.TrimEndingDirectorySeparator(biosFolder) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
+            || !PlayStation2Extensions.Contains(Path.GetExtension(file))) return false;
+        var dump = Path.ChangeExtension(file, ".bin");
+        if (!File.Exists(dump)) dump = Path.ChangeExtension(file, ".BIN");
+        return File.Exists(dump) && new FileInfo(dump).Length == 4 * 1024 * 1024;
+    }
 
     // The library folders, and folders named "BIOS" next to them (D:\Games\ROM and D:\Games\BIOS).
     private static IEnumerable<string> Places(IEnumerable<string> libraryFolders)

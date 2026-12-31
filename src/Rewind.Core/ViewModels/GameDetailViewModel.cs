@@ -28,7 +28,7 @@ public partial class GameDetailViewModel : ObservableObject
     public bool CanChooseCover => _art is not null && _imagePicker is not null;
 
     public bool CanResume => SaveStore.HasPlace(Game.Id);
-    public string PlayText => CanResume ? "Resume" : "Play";
+    public string PlayText => L.T(CanResume ? "Resume" : "Play");
     /// <summary>Takes a game whose file is gone off the list.</summary>
     public Action? Remove { get; init; }
 
@@ -56,7 +56,7 @@ public partial class GameDetailViewModel : ObservableObject
         if (_art is null || _imagePicker is null) return;
         if (await _imagePicker.PickImageAsync() is not { } path) return;
         try { _art.SetCover(Game, path); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Error = $"Could not use that picture: {e.Message}"; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Error = L.F("Could not use that picture: {0}", e.Message); }
     }
 
     [ObservableProperty] private string? _error;

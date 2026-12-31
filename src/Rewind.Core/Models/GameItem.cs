@@ -1,3 +1,4 @@
+using Rewind.Core.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace Rewind.Core.Models;
@@ -30,7 +31,7 @@ public partial class GameItem : ObservableObject
     public bool HasCover => CoverPath is not null;
     public bool HasBackground => BackgroundPath is not null;
     public bool IsMissing { get; init; }
-    public string LocationText => IsMissing ? $"File not found: {RomPath}" : RomPath ?? "";
+    public string LocationText => IsMissing ? L.F("File not found: {0}", RomPath) : RomPath ?? "";
     public string System { get; }
     public string CoverColor { get; }
     public string Initial => Title.Length > 0 ? Title[..1] : "?";
@@ -55,24 +56,24 @@ public partial class GameItem : ObservableObject
     public bool IsUploading => Sync == SyncState.Uploading;
     public bool IsConflict => Sync == SyncState.Conflict;
 
-    public string FavoriteText => IsFavorite ? "Remove from favorites" : "Add to favorites";
+    public string FavoriteText => L.T(IsFavorite ? "Remove from favorites" : "Add to favorites");
 
     public string SyncText => Sync switch
     {
-        SyncState.Synced => "Saves are in sync",
-        SyncState.Uploading => "Uploading saves…",
-        SyncState.Conflict => "Saves differ between devices",
-        _ => "Not synced",
+        SyncState.Synced => L.T("Saves are in sync"),
+        SyncState.Uploading => L.T("Uploading saves…"),
+        SyncState.Conflict => L.T("Saves differ between devices"),
+        _ => L.T("Not synced"),
     };
 
     public string PlayTimeText
     {
         get
         {
-            if (PlayMinutes <= 0) return "Never played";
+            if (PlayMinutes <= 0) return L.T("Never played");
             var h = PlayMinutes / 60;
             var m = PlayMinutes % 60;
-            return h > 0 ? $"{h}h {m}m played" : $"{m}m played";
+            return h > 0 ? L.F("{0}h {1}m played", h, m) : L.F("{0}m played", m);
         }
     }
 
@@ -80,9 +81,9 @@ public partial class GameItem : ObservableObject
     {
         get
         {
-            if (LastPlayed is not { } d) return "Never";
+            if (LastPlayed is not { } d) return L.T("Never");
             var days = (DateTime.Now.Date - d.Date).Days;
-            return days switch { <= 0 => "Today", 1 => "Yesterday", _ => $"{days} days ago" };
+            return days switch { <= 0 => L.T("Today"), 1 => L.T("Yesterday"), _ => L.F("{0} days ago", days) };
         }
     }
 }

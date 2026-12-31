@@ -1,3 +1,4 @@
+using Rewind.Core.Services;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -83,11 +84,11 @@ public partial class LibraryView : UserControl
             menu.Items.Add(item);
         }
         if (!game.IsMissing) Add(model.PlayText, () => model.PlayCommand.Execute(null));
-        Add("Details", () => model.ShowDetailsCommand.Execute(null));
+        Add(L.T("Details"), () => model.ShowDetailsCommand.Execute(null));
         Add(game.FavoriteText, () => model.ToggleFavoriteCommand.Execute(null));
         menu.Items.Add(new Separator());
-        Add("Select", () => { model.Pick(new[] { game }); _anchor = game; });
-        Add("Remove from the list", () => model.Remove(game));
+        Add(L.T("Select"), () => { model.Pick(new[] { game }); _anchor = game; });
+        Add(L.T("Remove from the list"), () => model.Remove(game));
         menu.ShowAt(button, showAtPointer: true);
     }
 

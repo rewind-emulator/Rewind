@@ -1,3 +1,4 @@
+using Rewind.Core.Services;
 using System.IO.Compression;
 
 namespace Rewind.Core.Sync;
@@ -29,7 +30,7 @@ public sealed class SaveSync
         _device = device;
     }
 
-    private string SaveFolder(string gameId) => Path.Combine(_root, "saves", gameId);
+    private string SaveFolder(string gameId) => Path.Combine(SaveStore.SavesUnder(_root), gameId);
     private string MemoryPath(string gameId) => Path.Combine(_root, "sync", gameId + ".hash");
     public string BackupFolder(string gameId) => Path.Combine(_root, "sync", "backups", gameId);
 

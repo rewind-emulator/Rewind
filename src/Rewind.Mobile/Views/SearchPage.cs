@@ -22,7 +22,7 @@ public sealed class SearchPage : ContentPage
     {
         _ when system.StartsWith("PlayStation") || system == "PSP" => "Sony",
         "NES" or "Famicom Disk System" or "SNES" or "Game Boy" or "Game Boy Color" or "Game Boy Advance" or "Nintendo DS"
-            or "Virtual Boy" or "Nintendo 64" or "GameCube" or "Wii" => "Nintendo",
+            or "Virtual Boy" or "Nintendo 64" or "GameCube" or "Wii" or "Nintendo 3DS" => "Nintendo",
         "Master System" or "Game Gear" or "SG-1000" or "Genesis" or "Sega CD" or "Saturn" or "Dreamcast" => "Sega",
         _ when system.StartsWith("Atari") => "Atari",
         _ => "",
@@ -31,8 +31,8 @@ public sealed class SearchPage : ContentPage
     public SearchPage(GameCatalog catalog)
     {
         _catalog = catalog;
-        Title = "Search";
-        var search = new SearchBar { Placeholder = "Search games", FontSize = 13, HeightRequest = 42, MinimumHeightRequest = 42, TextColor = Theme.Text, PlaceholderColor = Theme.Muted, BackgroundColor = Theme.Raised };
+        Title = L.T("Search");
+        var search = new SearchBar { Placeholder = L.T("Search games"), FontSize = 13, HeightRequest = 42, MinimumHeightRequest = 42, TextColor = Theme.Text, PlaceholderColor = Theme.Muted, BackgroundColor = Theme.Raised };
         search.TextChanged += (_, e) => { _text = e.NewTextValue ?? ""; Find(); };
         var list = new CollectionView
         {
@@ -46,7 +46,7 @@ public sealed class SearchPage : ContentPage
                 };
                 return row;
             }),
-            EmptyView = new Label { Text = "Nothing found.", TextColor = Theme.Muted, HorizontalOptions = LayoutOptions.Center, Padding = 24 },
+            EmptyView = new Label { Text = L.T("Nothing found."), TextColor = Theme.Muted, HorizontalOptions = LayoutOptions.Center, Padding = 24 },
         };
         var page = new Grid
         {

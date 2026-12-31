@@ -18,6 +18,7 @@ public static class GameIdentifier
     private static readonly string[] DiscExtensions = { ".iso", ".xiso", ".img", ".mdf", ".cso", ".bin" };
     private static readonly string[] OtherExtensions =
         { ".cue", ".ccd", ".chd", ".m3u", ".rvz", ".wia", ".ciso", ".wad", ".zip", ".7z", ".pbp", ".xex", ".xbe", ".md", ".col", ".int", ".o2", ".vb" };
+    // .xex is both an Xbox 360 program and an Atari 8-bit one.
 
     public static bool MightBeGame(string path)
     {
@@ -47,7 +48,9 @@ public static class GameIdentifier
             case ".wad": return Head(path, 8) is { } w && w[3] == 0x20 && w[4] == 'I' && w[5] == 's' ? new("Wii") : null;
             case ".zip": return Zip(path, hint);
             case ".pbp": return new(hint == "PlayStation" ? "PlayStation" : "PSP");
-            case ".xex": return new("Xbox 360", null, XboxDisc.XexTitleId(ReadAt(path, 0, 0x4000)));
+            case ".xex":
+                return Head(path, 2) is [0xFF, 0xFF] ? new("Atari 800")
+                    : new("Xbox 360", null, XboxDisc.XexTitleId(ReadAt(path, 0, 0x4000)));
             case ".xbe": return XboxDisc.XbeIdentity(at => ReadAt(path, at, 0x200));
             case ".ciso": return hint is "Wii" or "GameCube" or "PSP" or "PlayStation 2" ? new(hint) : new("GameCube");
             // These extensions are also used by documents and source code, so ask for proof.

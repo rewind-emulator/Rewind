@@ -1,11 +1,14 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:r="using:Rewind.Desktop"
              x:Class="Rewind.Desktop.Views.AppearanceView">
   <StackPanel Spacing="4">
-    <TextBlock Text="Appearance" Classes="h2" />
-    <TextBlock Text="Pick a colour theme and how the app is laid out." Classes="muted" />
+    <TextBlock Text="{r:T 'Appearance'}" Classes="h2" />
+    <TextBlock Text="{r:T 'Pick a colour theme and how the app is laid out.'}" Classes="muted" />
 
-    <TextBlock Text="THEME" Classes="label" />
+    <TextBlock Text="{r:T 'LANGUAGE'}" Classes="label" />
+    <ComboBox ItemsSource="{Binding Languages}" SelectedItem="{Binding Language}" Width="220" />
+    <TextBlock Text="{r:T 'THEME'}" Classes="label" />
     <ItemsControl ItemsSource="{Binding Themes}">
       <ItemsControl.ItemsPanel>
         <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
@@ -27,7 +30,7 @@
                     </StackPanel>
                   </StackPanel>
                 </Border>
-                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" HorizontalAlignment="Left" Foreground="{DynamicResource TextBrush}" />
+                <TextBlock Text="{Binding Name, Converter={x:Static r:TranslateConverter.Instance}}" FontWeight="SemiBold" HorizontalAlignment="Left" Foreground="{DynamicResource TextBrush}" />
               </StackPanel>
             </Border>
           </Button>
@@ -35,7 +38,7 @@
       </ItemsControl.ItemTemplate>
     </ItemsControl>
 
-    <TextBlock Text="LAYOUT" Classes="label" />
+    <TextBlock Text="{r:T 'LAYOUT'}" Classes="label" />
     <ItemsControl ItemsSource="{Binding Layouts}">
       <ItemsControl.ItemTemplate>
         <DataTemplate>
@@ -44,8 +47,8 @@
                   CommandParameter="{Binding}">
             <Border Classes="option" Classes.selected="{Binding IsSelected}" Background="{DynamicResource SurfaceBrush}">
               <StackPanel Spacing="2" HorizontalAlignment="Left">
-                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" />
-                <TextBlock Text="{Binding Description}" Classes="muted small" />
+                <TextBlock Text="{Binding Name, Converter={x:Static r:TranslateConverter.Instance}}" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" />
+                <TextBlock Text="{Binding Description, Converter={x:Static r:TranslateConverter.Instance}}" Classes="muted small" />
               </StackPanel>
             </Border>
           </Button>

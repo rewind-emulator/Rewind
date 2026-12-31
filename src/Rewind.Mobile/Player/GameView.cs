@@ -24,6 +24,9 @@ public sealed class GameView : View
         set { _scaling = value; PostInvalidate(); }
     }
 
+    /// <summary>How much of the height the picture gets on an upright phone.</summary>
+    public float UprightShare { get; set; } = 0.5f;
+
     public string Filter
     {
         get => _filter;
@@ -59,7 +62,7 @@ public sealed class GameView : View
     {
         if (aspect > 0) frameWidth = (int)Math.Round(frameHeight * aspect);
         var upright = viewHeight > viewWidth;
-        float areaWidth = viewWidth, areaHeight = upright ? viewHeight * 0.5f : viewHeight;
+        float areaWidth = viewWidth, areaHeight = upright ? viewHeight * UprightShare : viewHeight;
         var scale = Math.Min(areaWidth / frameWidth, areaHeight / frameHeight);
         if (_scaling == "Integer scale") scale = Math.Max(1, MathF.Floor(scale));
         if (_scaling == "Original size") scale = 1;

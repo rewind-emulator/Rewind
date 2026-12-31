@@ -1,3 +1,4 @@
+using Rewind.Core.Services;
 using Rewind.Core.Models;
 using Rewind.Core.ViewModels;
 
@@ -19,7 +20,7 @@ public sealed class GridPage : ContentPage
         _list = new CollectionView
         {
             ItemsSource = games.Games,
-            EmptyView = new Label { Text = games.EmptyText, TextColor = Theme.Muted, HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center },
+            EmptyView = new Label { Text = L.T(games.EmptyText), TextColor = Theme.Muted, HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center },
             Margin = new Thickness(8, 4),
         };
         Widgets.Adapt(this, _list, () => new GameCard(Open));

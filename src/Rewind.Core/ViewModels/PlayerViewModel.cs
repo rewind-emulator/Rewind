@@ -36,7 +36,7 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
             if (files.Count > 1 && runner.DiscCount > 0)
                 return files.Select(g => new DiscChoice(g.Title, g.RomPath == runner.DiscPath, () => runner.InsertDiscFile(g.RomPath!))).ToList();
             return runner.DiscCount > 1
-                ? Enumerable.Range(0, runner.DiscCount).Select(i => new DiscChoice($"Disc {i + 1}", i == runner.Disc, () => runner.ChangeDisc(i))).ToList()
+                ? Enumerable.Range(0, runner.DiscCount).Select(i => new DiscChoice(L.F("Disc {0}", i + 1), i == runner.Disc, () => runner.ChangeDisc(i))).ToList()
                 : Array.Empty<DiscChoice>();
         }
     }
@@ -51,7 +51,8 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
     private readonly SyncService? _sync;
 
     private static readonly HashSet<string> StickSystems = new()
-        { "Nintendo 64", "GameCube", "Wii", "PlayStation", "PlayStation 2", "PSP", "Dreamcast", "Saturn", "PlayStation 3", "Xbox", "Xbox 360" };
+        { "Nintendo 64", "GameCube", "Wii", "PlayStation", "PlayStation 2", "PSP", "Dreamcast", "Saturn", "PlayStation 3", "Xbox", "Xbox 360",
+          "Nintendo 3DS", "PlayStation Vita" };
     private bool _closed;
     private readonly Func<int, double, IAudioOutput>? _createAudio;
 
@@ -97,9 +98,9 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
     [ObservableProperty] private string _screenMessage = "";
 
     [ObservableProperty, NotifyPropertyChangedFor(nameof(SlotText))] private int _slot = 1;
-    public string SlotText => $"Slot {Slot}";
+    public string SlotText => L.F("Slot {0}", Slot);
 
-    public string PauseText => IsPaused ? "Resume" : "Pause";
+    public string PauseText => L.T(IsPaused ? "Resume" : "Pause");
     public int[] Slots { get; } = { 1, 2, 3, 4, 5 };
     public bool CanControl => Runner is not null;
 
@@ -130,7 +131,7 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
             ScreenMessage = emulator.Launch(Game.RomPath!, inWindow);
             if (inWindow) EmbeddedProcessId = emulator.RunningProcessId;
         }
-        catch (Exception e) { ScreenMessage = $"{emulator.Name} could not start: {e.Message}"; }
+        catch (Exception e) { ScreenMessage = L.F("{0} could not start: {1}", emulator.Name, e.Message); }
     }
 
     private static string MissingXboxFiles() => string.Join(", ", new[] { "mcpx_1.0.bin", "Complex_4627v1.03.bin", "xbox_hdd.qcow2" }
@@ -140,7 +141,12 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
     {
         if (Game.RomPath is null || Game.IsMissing)
         {
-            ScreenMessage = "The game file was not found.";
+            ScreenMessage = L.T("The game file was not found.");
+            return;
+        }
+        if (SaveHome.Moving)
+        {
+            ScreenMessage = L.T("Your saves are being moved. Try again in a moment.");
             return;
         }
         // A console with both a core and an emulator of its own is run as the user chose.
@@ -150,13 +156,13 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
             .FirstOrDefault();
         if (component is null)
         {
-            ScreenMessage = $"{Game.System} games cannot be played yet.";
+            ScreenMessage = L.F("{0} games cannot be played yet.", Game.System);
             return;
         }
         if (component.Installed is null)
         {
             Download = _updates.ItemFor(component);
-            ScreenMessage = $"{component.Name} is needed to play {Game.System} games.";
+            ScreenMessage = L.F("{0} is needed to play {1} games.", component.Name, Game.System);
             // A core is small: fetch it now and start the game, no extra click. A whole emulator waits for the button.
             if (component is CoreComponent) _ = DownloadAndPlayAsync();
             return;
@@ -169,7 +175,7 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
         var core = (CoreComponent)component;
         if (core.Key == "xemu" && MissingXboxFiles() is { Length: > 0 } missing)
         {
-            ScreenMessage = $"The Xbox core needs these files: {missing}. Put them in a folder named BIOS next to your games and scan again, or choose another way to run Xbox games in Settings > Video.";
+            ScreenMessage = L.F("The Xbox core needs these files: {0}. Put them in a folder named BIOS next to your games and scan again, or choose another way to run Xbox games in Settings > Video.", missing);
             return;
         }
         if (_sync is { IsOn: true }) _ = SyncThenRunAsync(core);
@@ -181,7 +187,7 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
     private async Task SyncThenRunAsync(CoreComponent core)
     {
         _core = core;
-        ScreenMessage = "Syncing saves…";
+        ScreenMessage = L.T("Syncing saves…");
         Continue(await _sync!.BeforePlayAsync(Game));
     }
 
@@ -191,12 +197,12 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
         if (report.Result is { Outcome: SyncOutcome.Conflict } result)
         {
             Conflict = ConflictItem.From(Game, result);
-            ScreenMessage = "This device and the cloud both have new saves for this game.";
+            ScreenMessage = L.T("This device and the cloud both have new saves for this game.");
             return;
         }
         Conflict = null;
         Run(_core);
-        if (report.Error is not null) StatusMessage = $"Sync failed, playing with this device's saves. {report.Error}";
+        if (report.Error is not null) StatusMessage = L.F("Sync failed, playing with this device's saves. {0}", report.Error);
     }
 
     [RelayCommand] private async Task KeepDeviceAsync() => await ResolveAsync(true);
@@ -206,7 +212,7 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
     {
         if (Conflict is null) return;
         Conflict = null;
-        ScreenMessage = "Syncing saves…";
+        ScreenMessage = L.T("Syncing saves…");
         Continue(await _sync!.ResolveAsync(Game, keepThisDevice));
     }
 
@@ -236,12 +242,12 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
         Runner.Failed += message => OnUi(() => ScreenMessage = message);
         Runner.Status += message => OnUi(() => StatusMessage = message);
         StatusMessage = Game.System == "Nintendo 64"
-            ? "Arrows: stick · X: A · Z: B · Space: Z trigger · I J K L: C buttons"
-            : "Keys are set in Settings > Controls.";
-        if (_gamepads?.Names is { Count: > 0 } names) StatusMessage = "Controller: " + string.Join(", ", names);
+            ? L.T("Arrows: stick · X: A · Z: B · Space: Z trigger · I J K L: C buttons")
+            : L.T("Keys are set in Settings > Controls.");
+        if (_gamepads?.Names is { Count: > 0 } names) StatusMessage = L.F("Controller: {0}", string.Join(", ", names));
         if (component.Key == "ppsspp" && !PspAssets.Present)
         {
-            StatusMessage = "PSP fonts are still downloading: start the game again if text is missing.";
+            StatusMessage = L.T("PSP fonts are still downloading: start the game again if text is missing.");
             _ = PspAssets.EnsureAsync();
         }
         OnPropertyChanged(nameof(CanControl));
@@ -287,7 +293,7 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
 
     // Their states are tens of megabytes: taking one every moment would stop the game.
     private static readonly string[] HeavySystems =
-        { "PlayStation 2", "PlayStation 3", "PSP", "Dreamcast", "GameCube", "Wii", "Xbox", "Xbox 360" };
+        { "PlayStation 2", "PlayStation 3", "PSP", "Dreamcast", "GameCube", "Wii", "Xbox", "Xbox 360", "Nintendo 3DS", "PlayStation Vita" };
 
     public bool CanRewind => Runner is { CanRewind: true };
 

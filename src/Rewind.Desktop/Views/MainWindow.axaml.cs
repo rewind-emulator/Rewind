@@ -63,7 +63,8 @@ public partial class MainWindow : Window
         ApplyShell();
         vm.Settings.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName is nameof(AppSettings.LayoutName) or nameof(AppSettings.BigPictureMode)) ApplyShell();
+            if (e.PropertyName is nameof(AppSettings.LayoutName) or nameof(AppSettings.BigPictureMode) or nameof(AppSettings.Language)
+                or nameof(AppSettings.SetupDone)) ApplyShell();
         };
     }
 
@@ -87,6 +88,12 @@ public partial class MainWindow : Window
     {
         if (_vm is null) return;
         var bigPicture = _vm.Settings.BigPictureMode;
+        FlowDirection = L.RightToLeft ? Avalonia.Media.FlowDirection.RightToLeft : Avalonia.Media.FlowDirection.LeftToRight;
+        if (!_vm.Settings.SetupDone)
+        {
+            Host.Content = new SetupView(_vm);
+            return;
+        }
         Host.Content = bigPicture ? new BigPictureShell() : _vm.Settings.LayoutName == "Top bar" ? new TopBarShell() : new ClassicShell();
         // Big Picture is for the sofa: the whole screen, nothing else on it.
         WindowState = bigPicture ? WindowState.FullScreen : WindowState.Normal;

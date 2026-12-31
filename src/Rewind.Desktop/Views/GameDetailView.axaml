@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:r="using:Rewind.Desktop"
              xmlns:app="using:Rewind.Desktop"
              x:Class="Rewind.Desktop.Views.GameDetailView"
              Classes="arrive">
@@ -24,7 +25,7 @@
 
     <ScrollViewer x:Name="Page">
       <StackPanel Margin="36,28,36,36" Spacing="22">
-        <Button Classes="ghost" Content="← Back" HorizontalAlignment="Left" Padding="14,8" Command="{Binding BackCommand}" />
+        <Button Classes="ghost" Content="{r:T '← Back'}" HorizontalAlignment="Left" Padding="14,8" Command="{Binding BackCommand}" />
 
         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="32">
           <Border Classes="cover" Classes.art="{Binding Game.HasCover}" Width="260" Height="350" VerticalAlignment="Top">
@@ -50,24 +51,24 @@
                 </StackPanel>
               </Button>
               <Button Classes="ghost" Padding="18,14" Content="{Binding Game.FavoriteText}" Command="{Binding ToggleFavoriteCommand}" />
-              <Button Classes="ghost" Padding="18,14" Content="Start from beginning" IsVisible="{Binding CanResume}" Command="{Binding PlayFromStartCommand}" />
-              <Button Classes="ghost" Padding="18,14" Content="Game settings" Click="OnSettings" />
-              <Button Classes="ghost" Padding="18,14" Content="Remove from the list" ToolTip.Tip="The file is gone; saves are kept" IsVisible="{Binding Game.IsMissing}" Command="{Binding RemoveFromListCommand}" />
+              <Button Classes="ghost" Padding="18,14" Content="{r:T 'Start from beginning'}" IsVisible="{Binding CanResume}" Command="{Binding PlayFromStartCommand}" />
+              <Button Classes="ghost" Padding="18,14" Content="{r:T 'Game settings'}" Click="OnSettings" />
+              <Button Classes="ghost" Padding="18,14" Content="{r:T 'Remove from the list'}" ToolTip.Tip="{r:T 'The file is gone; saves are kept'}" IsVisible="{Binding Game.IsMissing}" Command="{Binding RemoveFromListCommand}" />
             </StackPanel>
 
             <!-- Play time -->
             <Border Classes="card" Padding="22" Margin="0,10,0,0">
               <Grid ColumnDefinitions="*,*,*" ColumnSpacing="16">
                 <StackPanel Spacing="3">
-                  <TextBlock Text="PLAY TIME" Classes="muted small" />
+                  <TextBlock Text="{r:T 'PLAY TIME'}" Classes="muted small" />
                   <TextBlock Text="{Binding Game.PlayTimeText}" FontSize="18" FontWeight="SemiBold" />
                 </StackPanel>
                 <StackPanel Grid.Column="1" Spacing="3">
-                  <TextBlock Text="LAST PLAYED" Classes="muted small" />
+                  <TextBlock Text="{r:T 'LAST PLAYED'}" Classes="muted small" />
                   <TextBlock Text="{Binding Game.LastPlayedText}" FontSize="18" FontWeight="SemiBold" />
                 </StackPanel>
                 <StackPanel Grid.Column="2" Spacing="3">
-                  <TextBlock Text="SAVES" Classes="muted small" />
+                  <TextBlock Text="{r:T 'SAVES'}" Classes="muted small" />
                   <StackPanel Orientation="Horizontal" Spacing="8">
                     <Ellipse Width="8" Height="8" Fill="{DynamicResource SuccessBrush}" IsVisible="{Binding Game.IsSynced}" VerticalAlignment="Center" />
                     <Ellipse Width="8" Height="8" Fill="{DynamicResource AccentBrush}" IsVisible="{Binding Game.IsUploading}" VerticalAlignment="Center" />
@@ -81,10 +82,10 @@
             <!-- Name -->
             <Border Classes="card" Padding="22">
               <StackPanel Spacing="10">
-                <TextBlock Text="NAME" Classes="muted small" />
+                <TextBlock Text="{r:T 'NAME'}" Classes="muted small" />
                 <DockPanel>
-                  <Button DockPanel.Dock="Right" Classes="ghost" Content="Save name" Margin="10,0,0,0" Command="{Binding SaveNameCommand}" />
-                  <TextBox Text="{Binding Name}" Watermark="Empty: the file's own name" />
+                  <Button DockPanel.Dock="Right" Classes="ghost" Content="{r:T 'Save name'}" Margin="10,0,0,0" Command="{Binding SaveNameCommand}" />
+                  <TextBox Text="{Binding Name}" Watermark="{r:T 'Empty: the file\'s own name'}" />
                 </DockPanel>
               </StackPanel>
             </Border>
@@ -92,10 +93,10 @@
             <!-- Pictures -->
             <Border Classes="card" Padding="22" IsVisible="{Binding CanChooseCover}">
               <StackPanel Spacing="10">
-                <TextBlock Text="PICTURES" Classes="muted small" />
+                <TextBlock Text="{r:T 'PICTURES'}" Classes="muted small" />
                 <StackPanel Orientation="Horizontal" Spacing="10">
-                  <Button Classes="ghost" Content="Choose cover…" Command="{Binding ChangeCoverCommand}" />
-                  <Button Classes="ghost" Content="Use original" IsVisible="{Binding Game.HasCustomCover}" Command="{Binding ResetCoverCommand}" />
+                  <Button Classes="ghost" Content="{r:T 'Choose cover…'}" Command="{Binding ChangeCoverCommand}" />
+                  <Button Classes="ghost" Content="{r:T 'Use original'}" IsVisible="{Binding Game.HasCustomCover}" Command="{Binding ResetCoverCommand}" />
                 </StackPanel>
                 <TextBlock Text="{Binding Error}" Classes="muted small" TextWrapping="Wrap" IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
               </StackPanel>

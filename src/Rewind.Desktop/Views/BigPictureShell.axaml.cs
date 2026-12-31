@@ -1,3 +1,4 @@
+using Rewind.Core.Services;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -99,11 +100,11 @@ public partial class BigPictureShell : UserControl
             .Select(n => new DrawerItem(n.Title, Avalonia.Media.Geometry.Parse(n.Icon.ToString()!), () => vm.NavigateCommand.Execute(n)))
             .Concat(new[]
             {
-                new DrawerItem("Rescan games", Avalonia.Media.Geometry.Parse(Rescan), () => vm.Catalog.ScanCommand.Execute(null)),
-                new DrawerItem("Desktop mode", Avalonia.Media.Geometry.Parse(Screen), vm.ToggleBigPicture),
-                new DrawerItem("Minimize", Avalonia.Media.Geometry.Parse(Lower), () => { if (window is not null) window.WindowState = WindowState.Minimized; }),
-                new DrawerItem("Exit Rewind", Avalonia.Media.Geometry.Parse(Power), () => window?.Close()),
-                new DrawerItem("Close menu", Avalonia.Media.Geometry.Parse(Close), () => { }),
+                new DrawerItem(L.T("Rescan games"), Avalonia.Media.Geometry.Parse(Rescan), () => vm.Catalog.ScanCommand.Execute(null)),
+                new DrawerItem(L.T("Desktop mode"), Avalonia.Media.Geometry.Parse(Screen), vm.ToggleBigPicture),
+                new DrawerItem(L.T("Minimize"), Avalonia.Media.Geometry.Parse(Lower), () => { if (window is not null) window.WindowState = WindowState.Minimized; }),
+                new DrawerItem(L.T("Exit Rewind"), Avalonia.Media.Geometry.Parse(Power), () => window?.Close()),
+                new DrawerItem(L.T("Close menu"), Avalonia.Media.Geometry.Parse(Close), () => { }),
             }).ToArray();
         MenuList.ItemsSource = _items;
     }

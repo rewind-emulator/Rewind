@@ -97,6 +97,7 @@ public sealed class EmulatorSession : ICoreSession
 
     /// <summary>stick 0 = left, 1 = right. Values run from -32767 to 32767; y grows downwards.</summary>
     public void SetAnalog(int port, int stick, int x, int y) => NativeMethods.Rewind_SetAnalog(Handle, port, stick, x, y);
+    public void SetPointer(int x, int y, bool pressed) => NativeMethods.Rewind_SetPointer(Handle, x, y, pressed);
 
     public bool SetControllerDevice(int port, int device) => NativeMethods.Rewind_SetControllerDevice(Handle, port, device);
 

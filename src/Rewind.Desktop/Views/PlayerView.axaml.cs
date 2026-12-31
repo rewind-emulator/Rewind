@@ -1,3 +1,4 @@
+using Rewind.Core.Library;
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 using Avalonia;
@@ -32,6 +33,10 @@ public partial class PlayerView : UserControl
     public PlayerView()
     {
         InitializeComponent();
+        // Consoles with a touch screen are touched with the mouse.
+        Screen.PointerPressed += (_, e) => Touch(e, e.GetCurrentPoint(Screen).Properties.IsLeftButtonPressed);
+        Screen.PointerMoved += (_, e) => { if (e.Pointer.Captured == Screen) Touch(e, true); };
+        Screen.PointerReleased += (_, e) => Touch(e, false);
         // Held, not clicked. The pointer does not move meanwhile, so the bar must not take itself away.
         RewindButton.AddHandler(PointerPressedEvent, (_, _) => { _idle.Stop(); Rewind(true); }, RoutingStrategies.Tunnel);
         RewindButton.AddHandler(PointerReleasedEvent, (_, _) => { Rewind(false); _idle.Start(); },
@@ -42,7 +47,7 @@ public partial class PlayerView : UserControl
             // Still for a few seconds: the bar and the mouse pointer get out of the picture's way.
             _idle.Stop();
             _mouseAtBottom = false;
-            if (_vm is { CanControl: true, IsPaused: false }) Root.Cursor = new Cursor(StandardCursorType.None);
+            if (_vm is { CanControl: true, IsPaused: false } && !HasTouchScreen) Root.Cursor = new Cursor(StandardCursorType.None);
             UpdateBar();
         };
         // Also hear moves over the bar's own buttons, which may mark the event as handled.
@@ -96,12 +101,23 @@ public partial class PlayerView : UserControl
     }
 
     private void NameFullScreenButton() => FullScreenButton.Content =
-        (_window as Window)?.WindowState == WindowState.FullScreen ? "🗗 Exit full screen" : "⛶ Full screen";
+        (_window as Window)?.WindowState == WindowState.FullScreen ? L.T("🗗 Exit full screen") : L.T("⛶ Full screen");
+
+    private bool HasTouchScreen => _vm is { } vm && GameSystems.HasTouchScreen(vm.SystemName);
+
+    private void Touch(PointerEventArgs e, bool down)
+    {
+        if (!HasTouchScreen || _vm!.IsPaused || _vm.Runner is not { } runner || Screen.Bounds.Width <= 0) return;
+        var at = e.GetPosition(Screen);
+        static short Across(double part) => (short)((Math.Clamp(part, 0, 1) * 2 - 1) * short.MaxValue);
+        runner.SetPointer(Across(at.X / Screen.Bounds.Width), Across(at.Y / Screen.Bounds.Height), down);
+    }
 
     // On the picture only: a double click on the bar or the menu is theirs.
     private void OnScreenDoubleTapped(object? sender, TappedEventArgs e)
     {
-        if (!ReferenceEquals(e.Source, Screen) && !ReferenceEquals(e.Source, Root)) return;
+        // On a touch screen a double tap is the game's own.
+        if (!ReferenceEquals(e.Source, Screen) && !ReferenceEquals(e.Source, Root) || HasTouchScreen && ReferenceEquals(e.Source, Screen)) return;
         ToggleFullScreen();
         e.Handled = true;
     }

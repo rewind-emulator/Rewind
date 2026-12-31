@@ -41,6 +41,8 @@ public partial class MainViewModel : ObservableObject, INavigator
         Updates = new UpdatesViewModel(settings, new Downloads(), platform);
         Settings = settings;
         _catalog = new GameCatalog(folderPicker);
+        // Someone who already has a games folder has been through the first run.
+        if (_catalog.Folders.Count > 0) settings.SetupDone = true;
         Art = new ArtService(new ArtStore(), settings);
         _catalog.Changed += () => Art.Attach(_catalog.Games);
         // PSP games draw their text with files of PPSSPP's: fetched as soon as there is such a game.

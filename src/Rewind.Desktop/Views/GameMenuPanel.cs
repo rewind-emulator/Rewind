@@ -88,7 +88,7 @@ public sealed class GameMenuPanel : Border
 
     private void Page(string title, Action? back)
     {
-        _title.Text = title;
+        _title.Text = L.T(title);
         _back = back;
         _backButton.IsVisible = back is not null || _close is not null;
         _body.Children.Clear();
@@ -159,7 +159,7 @@ public sealed class GameMenuPanel : Border
             row.Children.Add(new Border { Background = Brushes.Black, CornerRadius = new CornerRadius(6), Child = shot });
             row.Children.Add(new TextBlock
             {
-                Text = $"Slot {slot}\n{(used ? File.GetLastWriteTime(path).ToString("g") : "Empty")}",
+                Text = $"{L.F("Slot {0}", slot)}\n{(used ? File.GetLastWriteTime(path).ToString("g") : L.T("Empty"))}",
                 VerticalAlignment = VerticalAlignment.Center,
             });
             var chosen = slot;
@@ -195,7 +195,7 @@ public sealed class GameMenuPanel : Border
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            _player.StatusMessage = $"Could not save the picture: {e.Message}";
+            _player.StatusMessage = L.F("Could not save the picture: {0}", e.Message);
             return false;
         }
     }
@@ -205,7 +205,7 @@ public sealed class GameMenuPanel : Border
         var name = $"{_game!.Title} {DateTime.Now:yyyy-MM-dd HH-mm-ss}.png";
         foreach (var bad in System.IO.Path.GetInvalidFileNameChars()) name = name.Replace(bad, '_');
         var path = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "Rewind", name);
-        if (WritePicture(path)) _player!.StatusMessage = $"Screenshot saved to {path}";
+        if (WritePicture(path)) _player!.StatusMessage = L.F("Screenshot saved to {0}", path);
         Main();
     }
 
@@ -248,7 +248,7 @@ public sealed class GameMenuPanel : Border
         {
             var name = group.Key.Length == 0 ? "Emulation" : group.Key;
             var list = group.ToList();
-            Add(name, $"{list.Count} settings", () => Options(name, list));
+            Add(name, L.F("Settings: {0}", list.Count), () => Options(name, list));
         }
     }
 
@@ -305,7 +305,7 @@ public sealed class GameMenuPanel : Border
         Page("Cheats", Settings);
         var box = new TextBox
         {
-            Text = OptionStore.Get(Scope, OptionStore.Cheats) ?? "", Watermark = "One code per line",
+            Text = OptionStore.Get(Scope, OptionStore.Cheats) ?? "", Watermark = L.T("One code per line"),
             AcceptsReturn = true, MinHeight = 120,
         };
         _body.Children.Add(box);
@@ -332,7 +332,7 @@ public sealed class GameMenuPanel : Border
 
     private void Note(string text)
     {
-        var note = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center };
+        var note = new TextBlock { Text = L.T(text), TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center };
         note.Classes.Add("muted");
         note.Classes.Add("small");
         _body.Children.Add(note);
@@ -347,6 +347,8 @@ public sealed class GameMenuPanel : Border
 
     private static Button Make(string title, string? detail, Action action)
     {
+        title = L.T(title);
+        if (detail is not null) detail = L.T(detail);
         object content = title;
         if (detail is not null)
         {

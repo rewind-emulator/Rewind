@@ -112,7 +112,7 @@ internal static class Widgets
             var on = name == chosen;
             var chip = new Button
             {
-                Text = name, FontSize = 12, CornerRadius = 16, HeightRequest = 32, MinimumHeightRequest = 32,
+                Text = L.T(name), FontSize = 12, CornerRadius = 16, HeightRequest = 32, MinimumHeightRequest = 32,
                 Padding = new Thickness(12, 0), BorderWidth = 1,
                 BackgroundColor = on ? Theme.Selected : Colors.Transparent, TextColor = on ? Theme.Accent : Theme.Muted,
                 BorderColor = on ? Colors.Transparent : Theme.Button,

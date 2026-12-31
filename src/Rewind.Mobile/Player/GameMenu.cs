@@ -119,7 +119,7 @@ public sealed class GameMenu : FrameLayout
 
     private void Page(string title, Action back)
     {
-        _title.Text = title;
+        _title.Text = L.T(title);
         _back = back;
         _body.RemoveAllViews();
     }
@@ -202,8 +202,8 @@ public sealed class GameMenu : FrameLayout
             shot.SetBackgroundColor(Color.Black);
             if (used && File.Exists(ShotPath(saves, slot))) shot.SetImageBitmap(BitmapFactory.DecodeFile(ShotPath(saves, slot)));
             line.AddView(shot, new LinearLayout.LayoutParams(Dp(96), Dp(64)));
-            var when = used ? File.GetLastWriteTime(saves.StatePath(slot)).ToString("g") : "Empty";
-            var text = Text($"Slot {slot}\n{when}", 14, Parse(Theme.Current.Text));
+            var when = used ? File.GetLastWriteTime(saves.StatePath(slot)).ToString("g") : L.T("Empty");
+            var text = Text($"{L.F("Slot {0}", slot)}\n{when}", 14, Parse(Theme.Current.Text));
             text.SetPadding(Dp(14), 0, 0, 0);
             line.AddView(text);
             var chosen = slot;
@@ -238,7 +238,7 @@ public sealed class GameMenu : FrameLayout
             using var file = File.Create(path);
             picture.Compress(Bitmap.CompressFormat.Png!, 100, file);
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Say($"Could not save the picture: {e.Message}"); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Say(L.F("Could not save the picture: {0}", e.Message)); }
     }
 
     private void Screenshot()
@@ -273,7 +273,7 @@ public sealed class GameMenu : FrameLayout
         {
             var name = group.Key.Length == 0 ? "Emulation" : group.Key;
             var list = group.ToList();
-            Add(Line(name, $"{list.Count} settings", () => Options(name, list)));
+            Add(Line(name, L.F("Settings: {0}", list.Count), () => Options(name, list)));
         }
         Add(Line("Reset this game's settings", "Takes effect the next time it starts", () =>
         {
@@ -355,11 +355,11 @@ public sealed class GameMenu : FrameLayout
         }
         Slider("Size", 0.7, 1.3, settings.TouchScale, v => settings.TouchScale = v);
         Slider("Opacity", 0.2, 1, settings.TouchOpacity, v => settings.TouchOpacity = v);
-        var shake = new Switch(_activity) { Text = "Vibrate on press", Checked = settings.TouchHaptics };
+        var shake = new Switch(_activity) { Text = L.T("Vibrate on press"), Checked = settings.TouchHaptics };
         shake.SetTextColor(Parse(Theme.Current.Text));
         shake.CheckedChange += (_, e) => settings.TouchHaptics = e.IsChecked;
         Add(shake);
-        var show = new Switch(_activity) { Text = "Show the buttons", Checked = _pad.ShowsControls };
+        var show = new Switch(_activity) { Text = L.T("Show the buttons"), Checked = _pad.ShowsControls };
         show.SetTextColor(Parse(Theme.Current.Text));
         show.CheckedChange += (_, e) => { _pad.ShowsControls = e.IsChecked; _pad.Invalidate(); };
         Add(show);
@@ -369,7 +369,7 @@ public sealed class GameMenu : FrameLayout
     {
         Page("Cheats", Settings);
         var scope = OptionStore.GameScope(_player.Game.Id);
-        var box = new EditText(_activity) { Text = OptionStore.Get(scope, OptionStore.Cheats) ?? "", Hint = "One code per line" };
+        var box = new EditText(_activity) { Text = OptionStore.Get(scope, OptionStore.Cheats) ?? "", Hint = L.T("One code per line") };
         box.SetMinLines(4);
         box.Gravity = GravityFlags.Top;
         box.SetTextColor(Parse(Theme.Current.Text));
@@ -408,7 +408,7 @@ public sealed class GameMenu : FrameLayout
 
     private Button Line(string title, string detail, Action action)
     {
-        var button = Flat(detail.Length == 0 ? title : $"{title}\n{detail}", action);
+        var button = Flat(detail.Length == 0 ? L.T(title) : $"{L.T(title)}\n{L.T(detail)}", action);
         button.Gravity = GravityFlags.Start | GravityFlags.CenterVertical;
         button.SetPadding(Dp(14), Dp(10), Dp(14), Dp(10));
         return button;
@@ -416,7 +416,7 @@ public sealed class GameMenu : FrameLayout
 
     private Button Flat(string text, Action action)
     {
-        var button = new Button(_activity) { Text = text };
+        var button = new Button(_activity) { Text = L.T(text) };
         button.SetAllCaps(false);
         button.SetTextColor(Parse(Theme.Current.Text));
         button.TextSize = Theme.Pixel ? 14 * Theme.PixelScale : 14;
@@ -447,14 +447,14 @@ public sealed class GameMenu : FrameLayout
 
     private TextView Text(string text, float size, Color color)
     {
-        var view = new TextView(_activity) { Text = text, TextSize = Theme.Pixel ? size * Theme.PixelScale : size };
+        var view = new TextView(_activity) { Text = L.T(text), TextSize = Theme.Pixel ? size * Theme.PixelScale : size };
         if (PixelFace is { } face) view.Typeface = face;
         view.SetTextColor(color);
         return view;
     }
 
     private Typeface? PixelFace => Theme.Pixel ? Typeface.CreateFromAsset(_activity.Assets, Theme.PixelFile) : null;
-    private void Say(string message) => Toast.MakeText(_activity, message, ToastLength.Short)?.Show();
+    private void Say(string message) => Toast.MakeText(_activity, L.T(message), ToastLength.Short)?.Show();
     private static Color Parse(string hex) => Color.ParseColor(hex);
     private int Dp(int value) => (int)(value * _dp);
 }

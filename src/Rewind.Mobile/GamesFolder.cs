@@ -24,7 +24,7 @@ public sealed class GamesFolder : IFolderPicker
         var path = ToPath(tree);
         if (path is null || !Directory.Exists(path))
         {
-            Toast.MakeText(activity, "Pick a folder in the phone's storage or on the memory card.", ToastLength.Long)!.Show();
+            Toast.MakeText(activity, L.T("Pick a folder in the phone's storage or on the memory card."), ToastLength.Long)!.Show();
             return null;
         }
         return path;
@@ -36,7 +36,7 @@ public sealed class GamesFolder : IFolderPicker
             return await Permissions.RequestAsync<Permissions.StorageWrite>() == PermissionStatus.Granted;
         if (Environment.IsExternalStorageManager) return true;
 
-        Toast.MakeText(activity, "Turn on access to files for Rewind, then come back.", ToastLength.Long)!.Show();
+        Toast.MakeText(activity, L.T("Turn on access to files for Rewind, then come back."), ToastLength.Long)!.Show();
         var screen = new Intent(Settings.ActionManageAppAllFilesAccessPermission,
             Android.Net.Uri.Parse($"package:{activity.PackageName}"));
         await activity.OpenAndWaitAsync(screen);

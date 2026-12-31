@@ -1,3 +1,4 @@
+using Rewind.Core.Services;
 using Android.Content;
 using Rewind.Core.Models;
 using Rewind.Core.ViewModels;
@@ -25,11 +26,11 @@ public static class GameLauncher
     /// <returns>Null when the game started, otherwise why it did not.</returns>
     public static string? Play(GameItem game, bool resume = false)
     {
-        if (_main is null) return "The app is not ready.";
+        if (_main is null) return L.T("The app is not ready.");
         _main.Play(game);
         if (Current is not { CanControl: true } player)
         {
-            var problem = Current?.ScreenMessage ?? "The game could not start.";
+            var problem = Current?.ScreenMessage ?? L.T("The game could not start.");
             _main.ExitGame();
             return problem;
         }

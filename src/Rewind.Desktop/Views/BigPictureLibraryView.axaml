@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:r="using:Rewind.Desktop"
              xmlns:app="using:Rewind.Desktop"
              xmlns:models="using:Rewind.Core.Models"
              Classes="arrive"
@@ -65,7 +66,7 @@
       </Border.Background>
     </Border>
 
-    <TextBlock Text="{Binding EmptyText}" Classes="muted" FontSize="20" HorizontalAlignment="Center" VerticalAlignment="Center"
+    <TextBlock Text="{Binding EmptyText, Converter={x:Static r:TranslateConverter.Instance}}" Classes="muted" FontSize="20" HorizontalAlignment="Center" VerticalAlignment="Center"
                IsVisible="{Binding IsEmpty}" />
 
     <DockPanel IsVisible="{Binding !IsEmpty}">
@@ -74,23 +75,23 @@
         <Grid>
           <!-- With a pad plugged in: its own button pictures -->
           <StackPanel Orientation="Horizontal" Spacing="34" HorizontalAlignment="Center" IsVisible="{Binding HasPad, Source={x:Static app:PadStyle.Current}}">
-            <StackPanel Orientation="Horizontal" Spacing="8"><Image Width="30" Height="30" Source="{Binding South, Source={x:Static app:PadStyle.Current}}" /><TextBlock Classes="muted" FontSize="16" VerticalAlignment="Center" Text="Play" /></StackPanel>
-            <StackPanel Orientation="Horizontal" Spacing="8"><Image Width="30" Height="30" Source="{Binding West, Source={x:Static app:PadStyle.Current}}" /><TextBlock Classes="muted" FontSize="16" VerticalAlignment="Center" Text="Favorite" /></StackPanel>
-            <StackPanel Orientation="Horizontal" Spacing="8"><Image Width="30" Height="30" Source="{Binding North, Source={x:Static app:PadStyle.Current}}" /><TextBlock Classes="muted" FontSize="16" VerticalAlignment="Center" Text="Details" /></StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="8"><Image Width="30" Height="30" Source="{Binding South, Source={x:Static app:PadStyle.Current}}" /><TextBlock Classes="muted" FontSize="16" VerticalAlignment="Center" Text="{r:T 'Play'}" /></StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="8"><Image Width="30" Height="30" Source="{Binding West, Source={x:Static app:PadStyle.Current}}" /><TextBlock Classes="muted" FontSize="16" VerticalAlignment="Center" Text="{r:T 'Favorite'}" /></StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="8"><Image Width="30" Height="30" Source="{Binding North, Source={x:Static app:PadStyle.Current}}" /><TextBlock Classes="muted" FontSize="16" VerticalAlignment="Center" Text="{r:T 'Details'}" /></StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="6">
               <Image Width="30" Height="30" Source="{Binding Lb, Source={x:Static app:PadStyle.Current}}" />
               <Image Width="30" Height="30" Source="{Binding Rb, Source={x:Static app:PadStyle.Current}}" />
-              <TextBlock Classes="muted" FontSize="16" VerticalAlignment="Center" Margin="2,0,0,0" Text="Sections" />
+              <TextBlock Classes="muted" FontSize="16" VerticalAlignment="Center" Margin="2,0,0,0" Text="{r:T 'Sections'}" />
             </StackPanel>
-            <StackPanel Orientation="Horizontal" Spacing="8"><Image Width="30" Height="30" Source="{Binding Start, Source={x:Static app:PadStyle.Current}}" /><TextBlock Classes="muted" FontSize="16" VerticalAlignment="Center" Text="Menu" /></StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="8"><Image Width="30" Height="30" Source="{Binding Start, Source={x:Static app:PadStyle.Current}}" /><TextBlock Classes="muted" FontSize="16" VerticalAlignment="Center" Text="{r:T 'Menu'}" /></StackPanel>
           </StackPanel>
           <!-- Without one: the keys -->
           <StackPanel Orientation="Horizontal" Spacing="34" HorizontalAlignment="Center" IsVisible="{Binding NoPad, Source={x:Static app:PadStyle.Current}}">
-            <TextBlock Classes="muted" FontSize="16" Text="Enter   Play" />
-            <TextBlock Classes="muted" FontSize="16" Text="F   Favorite" />
-            <TextBlock Classes="muted" FontSize="16" Text="I   Details" />
-            <TextBlock Classes="muted" FontSize="16" Text="Page Up / Down   Sections" />
-            <TextBlock Classes="muted" FontSize="16" Text="F1   Menu" />
+            <TextBlock Classes="muted" FontSize="16" Text="{r:T 'Enter   Play'}" />
+            <TextBlock Classes="muted" FontSize="16" Text="{r:T 'F   Favorite'}" />
+            <TextBlock Classes="muted" FontSize="16" Text="{r:T 'I   Details'}" />
+            <TextBlock Classes="muted" FontSize="16" Text="{r:T 'Page Up / Down   Sections'}" />
+            <TextBlock Classes="muted" FontSize="16" Text="{r:T 'F1   Menu'}" />
           </StackPanel>
         </Grid>
       </Border>
@@ -101,8 +102,8 @@
         <StackPanel Orientation="Horizontal" Spacing="18">
           <TextBlock Text="{Binding System}" Classes="muted" FontSize="18" />
           <TextBlock Text="{Binding PlayTimeText}" Classes="muted" FontSize="18" />
-          <TextBlock Text="{Binding LastPlayedText, StringFormat='Last played: {0}'}" Classes="muted" FontSize="18" />
-          <TextBlock Text="★ Favorite" FontSize="18" Foreground="{DynamicResource WarningBrush}" IsVisible="{Binding IsFavorite}" />
+          <TextBlock Text="{Binding LastPlayedText, Converter={x:Static r:TranslateConverter.Instance}, ConverterParameter='Last played: {0}'}" Classes="muted" FontSize="18" />
+          <TextBlock Text="{r:T '★ Favorite'}" FontSize="18" Foreground="{DynamicResource WarningBrush}" IsVisible="{Binding IsFavorite}" />
         </StackPanel>
       </StackPanel>
 

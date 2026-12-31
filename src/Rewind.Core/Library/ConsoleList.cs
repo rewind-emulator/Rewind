@@ -1,3 +1,4 @@
+using Rewind.Core.Services;
 using Rewind.Core.Emulation;
 using Rewind.Core.Updates;
 
@@ -14,8 +15,8 @@ public sealed record ConsoleEntry(string Maker, string System, string Color, Cor
             var others = Core.Systems.Where(s => s != System).ToList();
             var changed = OptionStore.Count(OptionStore.CoreScope(Core.Key));
             return Core.Name
-                + (others.Count > 0 ? $" · shared with {string.Join(", ", others)}" : "")
-                + (changed > 0 ? $" · {changed} changed" : "");
+                + (others.Count > 0 ? " · " + L.F("shared with {0}", string.Join(", ", others)) : "")
+                + (changed > 0 ? " · " + L.F("{0} changed", changed) : "");
         }
     }
 }

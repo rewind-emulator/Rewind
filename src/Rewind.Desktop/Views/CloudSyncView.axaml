@@ -1,45 +1,46 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:r="using:Rewind.Desktop"
              x:Class="Rewind.Desktop.Views.CloudSyncView">
   <StackPanel Spacing="4">
-    <TextBlock Text="Cloud sync" Classes="h2" />
-    <TextBlock Text="Keep saves in step across your devices, using your own cloud storage." Classes="muted" TextWrapping="Wrap" />
+    <TextBlock Text="{r:T 'Cloud sync'}" Classes="h2" />
+    <TextBlock Text="{r:T 'Keep saves in step across your devices, using your own cloud storage.'}" Classes="muted" TextWrapping="Wrap" />
 
-    <TextBlock Text="ACCOUNT" Classes="label" />
+    <TextBlock Text="{r:T 'ACCOUNT'}" Classes="label" />
     <Border Classes="card" Padding="20,14">
       <StackPanel Spacing="10">
         <TextBlock Text="{Binding ProviderName}" FontWeight="SemiBold" />
         <TextBlock TextWrapping="Wrap" Classes="muted small"
-                   Text="Sign in once on each device. Rewind keeps your saves and save states in its own hidden folder and cannot see your other files." />
+                   Text="{r:T 'Sign in once on each device. Rewind keeps your saves and save states in its own hidden folder and cannot see your other files.'}" />
         <StackPanel Orientation="Horizontal" Spacing="8">
-          <Button Classes="accent" Content="Sign in with Google" Command="{Binding SignInCommand}" IsVisible="{Binding CanSignIn}" />
-          <Button Classes="ghost" Content="Sync now" Command="{Binding SyncNowCommand}" IsVisible="{Binding IsOn}" IsEnabled="{Binding CanSync}" />
-          <Button Classes="ghost" Content="Sign out" Command="{Binding SignOutCommand}" IsVisible="{Binding IsOn}" />
+          <Button Classes="accent" Content="{r:T 'Sign in with Google'}" Command="{Binding SignInCommand}" IsVisible="{Binding CanSignIn}" />
+          <Button Classes="ghost" Content="{r:T 'Sync now'}" Command="{Binding SyncNowCommand}" IsVisible="{Binding IsOn}" IsEnabled="{Binding CanSync}" />
+          <Button Classes="ghost" Content="{r:T 'Sign out'}" Command="{Binding SignOutCommand}" IsVisible="{Binding IsOn}" />
         </StackPanel>
-        <TextBlock Text="Google sign-in is not set up in this build yet." Classes="muted small" IsVisible="{Binding IsNotSetUp}" />
+        <TextBlock Text="{r:T 'Google sign-in is not set up in this build yet.'}" Classes="muted small" IsVisible="{Binding IsNotSetUp}" />
         <TextBlock Text="{Binding StatusText}" Classes="muted" TextWrapping="Wrap" />
       </StackPanel>
     </Border>
 
     <TextBlock Classes="muted small" TextWrapping="Wrap" Margin="0,8,0,0"
-               Text="Saves are fetched before a game starts and sent after you leave it. Xbox and Xbox 360 saves are not synced yet." />
+               Text="{r:T 'Saves are fetched before a game starts and sent after you leave it. Xbox and Xbox 360 saves are not synced yet.'}" />
 
-    <TextBlock Text="CONFLICTS" Classes="label" IsVisible="{Binding HasConflicts}" />
+    <TextBlock Text="{r:T 'CONFLICTS'}" Classes="label" IsVisible="{Binding HasConflicts}" />
     <ItemsControl ItemsSource="{Binding Conflicts}">
       <ItemsControl.ItemTemplate>
         <DataTemplate>
           <Border Classes="card" Margin="0,0,0,10">
             <StackPanel Spacing="8">
               <TextBlock Text="{Binding GameTitle}" FontWeight="SemiBold" />
-              <TextBlock Text="Both sides changed since the last sync. The one you do not keep is backed up." Classes="muted small" TextWrapping="Wrap" />
+              <TextBlock Text="{r:T 'Both sides changed since the last sync. The one you do not keep is backed up.'}" Classes="muted small" TextWrapping="Wrap" />
               <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
-                <StackPanel><TextBlock Text="This device" Classes="muted small" /><TextBlock Text="{Binding LocalInfo}" TextWrapping="Wrap" /></StackPanel>
-                <StackPanel Grid.Column="1"><TextBlock Text="Cloud" Classes="muted small" /><TextBlock Text="{Binding CloudInfo}" TextWrapping="Wrap" /></StackPanel>
+                <StackPanel><TextBlock Text="{r:T 'This device'}" Classes="muted small" /><TextBlock Text="{Binding LocalInfo}" TextWrapping="Wrap" /></StackPanel>
+                <StackPanel Grid.Column="1"><TextBlock Text="{r:T 'Cloud'}" Classes="muted small" /><TextBlock Text="{Binding CloudInfo}" TextWrapping="Wrap" /></StackPanel>
               </Grid>
               <StackPanel Orientation="Horizontal" Spacing="8">
-                <Button Classes="ghost" Content="Keep this device"
+                <Button Classes="ghost" Content="{r:T 'Keep this device'}"
                         Command="{Binding $parent[ItemsControl].DataContext.KeepThisCommand}" CommandParameter="{Binding}" />
-                <Button Classes="ghost" Content="Keep cloud"
+                <Button Classes="ghost" Content="{r:T 'Keep cloud'}"
                         Command="{Binding $parent[ItemsControl].DataContext.KeepCloudCommand}" CommandParameter="{Binding}" />
               </StackPanel>
             </StackPanel>

@@ -22,16 +22,20 @@ public static class ComponentCatalog
         Core("mednafen_vb", "Beetle VB", "GPL-2.0", "", "Virtual Boy"),
         Core("mupen64plus_next", "Mupen64Plus-Next", "GPL-2.0", "", "Nintendo 64"),
         Core("dolphin", "Dolphin", "GPL-2.0+", "Also needs Dolphin's Sys folder, which Rewind does not fetch yet.", "GameCube", "Wii"),
+        Core("azahar", "Azahar", "GPL-3.0", "Encrypted games have to be decrypted first.", "Nintendo 3DS"),
         // Sony
         Core("pcsx_rearmed", "PCSX ReARMed", "GPL-2.0", "Works without a BIOS; a real PlayStation BIOS makes it more accurate.", "PlayStation"),
         Core("pcsx2", "PCSX2", "GPL-3.0", "Needs a PlayStation 2 BIOS. Heavy: wants a fast computer and a graphics card.", "PlayStation 2"),
         Core("ppsspp", "PPSSPP", "GPL-2.0+", "PPSSPP's fonts and other files are downloaded with the first PSP game.", "PSP"),
+        Core("vita3k", "Vita3K", "GPL-2.0+", "Needs Sony's PS Vita firmware (PSP2UPDAT.PUP) in a BIOS folder next to your games.", "PlayStation Vita"),
         // Sega
         Core("gearsystem", "Gearsystem", "GPL-3.0", "", "Master System", "Game Gear", "SG-1000"),
         Core("blastem", "BlastEm", "GPL-3.0", "", "Genesis"),
         Core("mednafen_saturn", "Beetle Saturn", "GPL-2.0", "Needs a Saturn BIOS.", "Saturn"),
         Core("flycast", "Flycast", "GPL-2.0", "", "Dreamcast"),
         // Atari
+        Core("atari800", "Atari800", "GPL-2.0+", "", "Atari 800"),
+        Core("hatari", "Hatari", "GPL-2.0+", "Needs a TOS image named tos.img in a BIOS folder next to your games.", "Atari ST"),
         Core("stella", "Stella", "GPL-2.0", "", "Atari 2600"),
         Core("a5200", "a5200", "GPL-2.0", "", "Atari 5200"),
         Core("prosystem", "ProSystem", "GPL-2.0", "", "Atari 7800"),

@@ -1,3 +1,4 @@
+using Rewind.Core.Services;
 using Microsoft.Maui.Controls.Shapes;
 using Rewind.Core.Models;
 
@@ -150,11 +151,11 @@ public sealed class GameSheet : Grid
     private void Show()
     {
         _title.Text = _game!.Title;
-        _info.Text = _game.IsMissing ? $"{_game.System} · File not found" : $"{_game.System} · {_game.LastPlayedText}";
+        _info.Text = _game.IsMissing ? $"{_game.System} · {L.T("File not found")}" : $"{_game.System} · {_game.LastPlayedText}";
         _starts.IsVisible = !_game.IsMissing;
-        _favorite.Text = _game.IsFavorite ? "★ Favorite" : "☆ Favorite";
+        _favorite.Text = L.T(_game.IsFavorite ? "★ Favorite" : "☆ Favorite");
         var resume = Widgets.CanResume(_game);
-        _play.Text = resume ? "▶  Resume where you left" : "▶  Play";
+        _play.Text = L.T(resume ? "▶  Resume where you left" : "▶  Play");
         _restart.IsVisible = resume;
         Widgets.Art(_art, _game, 36);
         _message.IsVisible = !string.IsNullOrEmpty(_message.Text);

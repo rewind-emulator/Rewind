@@ -24,7 +24,7 @@ public interface IImagePicker
 /// </summary>
 public sealed partial class GameCatalog : ObservableObject
 {
-    private sealed record Saved(List<string> Folders, List<LibraryEntry> Games);
+    private sealed record Saved(List<string> Folders, List<LibraryEntry> Games, string? Saves = null, string? SavesAt = null, string? Bios = null);
 
     private static string FilePath => Path.Combine(SaveStore.Root, "library.json");
 
@@ -34,11 +34,13 @@ public sealed partial class GameCatalog : ObservableObject
     private List<string> _folders = new();
     private List<LibraryEntry> _entries = new();
     private bool _scanAgain;
+    private string? _saves, _savesAt, _bios;
 
     public GameCatalog(IFolderPicker? picker)
     {
         _picker = picker;
         Load();
+        UseHome();
         Publish();
         _watcher.Changed += () => _ui?.Post(_ => _ = ScanAsync(), null);
         _watcher.Watch(_folders);
@@ -47,6 +49,48 @@ public sealed partial class GameCatalog : ObservableObject
 
     public IReadOnlyList<GameItem> Games { get; private set; } = Array.Empty<GameItem>();
     public IReadOnlyList<string> Folders => _folders;
+
+    /// <summary>The user's own folder for saves; null while Rewind keeps them itself.</summary>
+    public string? SavesFolder => _saves;
+    /// <summary>A folder of console files (BIOS, firmware) the user pointed to.</summary>
+    public string? BiosFolder => _bios;
+
+    [RelayCommand]
+    private async Task ChooseSavesFolderAsync()
+    {
+        if (_picker is not null && await _picker.PickFolderAsync() is { } folder) UseSaves(folder);
+    }
+
+    [RelayCommand]
+    private void ResetSavesFolder() => UseSaves(null);
+
+    private void UseSaves(string? folder)
+    {
+        _saves = folder;
+        UseHome();
+        Save();
+        Changed?.Invoke();
+    }
+
+    [RelayCommand]
+    private async Task ChooseBiosFolderAsync()
+    {
+        if (_picker is null || await _picker.PickFolderAsync() is not { } folder) return;
+        _bios = folder;
+        Save();
+        Changed?.Invoke();
+        await ScanAsync(); // takes the files from it
+    }
+
+    private void UseHome()
+    {
+        var (saves, moved) = SaveHome.Use(_saves, _savesAt);
+        // Said on the screen's thread, when it is over.
+        if (!moved.IsCompleted) moved.ContinueWith(_ => _ui?.Post(_ => Changed?.Invoke(), null), TaskScheduler.Default);
+        if (saves == _savesAt) return;
+        _savesAt = saves;
+        Save();
+    }
 
     /// <summary>Raised on the UI thread when the games or folders change.</summary>
     public event Action? Changed;
@@ -89,12 +133,13 @@ public sealed partial class GameCatalog : ObservableObject
             do
             {
                 _scanAgain = false;
-                StatusText = "Scanning…";
+                StatusText = L.T("Scanning…");
                 var folders = _folders.ToList();
                 var known = _entries.ToList();
-                var result = await Task.Run(() => LibraryScanner.Scan(folders, known));
+                var apart = new[] { _saves, _bios }.OfType<string>().ToArray(); // no games in these
+                var result = await Task.Run(() => LibraryScanner.Scan(folders, known, apart));
                 if (_scanAgain) continue; // the folders changed meanwhile
-                var bios = await Task.Run(() => BiosImporter.Import(folders));
+                var bios = await Task.Run(() => BiosImporter.Import(folders, biosFolder: _bios));
 
                 // Favorites and play dates may have changed while the scan ran.
                 var current = _entries.ToDictionary(e => e.Path, StringComparer.OrdinalIgnoreCase);
@@ -105,13 +150,14 @@ public sealed partial class GameCatalog : ObservableObject
                 var changed = !merged.SequenceEqual(_entries);
                 _entries = merged;
                 if (changed) { Save(); Publish(); }
+                else Changed?.Invoke(); // the list of what was found
                 StatusText = result.Notice();
-                if (bios.Count > 0) StatusText = $"Found {bios.Count} BIOS file{(bios.Count == 1 ? "" : "s")} next to your games. " + StatusText;
+                if (bios.Count > 0) StatusText = L.F("BIOS files found next to your games: {0}.", bios.Count) + " " + StatusText;
             } while (_scanAgain);
         }
         catch (Exception e)
         {
-            StatusText = $"Scan failed: {e.Message}";
+            StatusText = L.F("Scan failed: {0}", e.Message);
         }
         finally { IsScanning = false; }
     }
@@ -206,19 +252,22 @@ public sealed partial class GameCatalog : ObservableObject
             if (SaveStore.Read(FilePath) is not { } data) return;
             if (JsonSerializer.Deserialize<Saved>(data) is not { } saved) return;
             _folders = saved.Folders;
+            (_saves, _savesAt, _bios) = (saved.Saves, saved.SavesAt, saved.Bios);
+            // A version that put saves into the games folder by itself: that stays the choice.
+            if (_saves is null && _savesAt is not null && Path.GetFileName(_savesAt) == "Saves") _saves = _savesAt;
             // A list saved by an earlier version may name consoles that are no longer played.
             _entries = saved.Games.Where(e => GameSystems.Find(e.System) is not null)
                 .Select(e => e with { Title = GameIdentifier.WithoutDumpMarks(e.Title) }).ToList();
         }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
         {
-            StatusText = "The saved library could not be read; scan your folders again.";
+            StatusText = L.T("The saved library could not be read; scan your folders again.");
         }
     }
 
     private void Save()
     {
-        try { SaveStore.Write(FilePath, JsonSerializer.SerializeToUtf8Bytes(new Saved(_folders, _entries))); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { StatusText = $"Could not save the library: {e.Message}"; }
+        try { SaveStore.Write(FilePath, JsonSerializer.SerializeToUtf8Bytes(new Saved(_folders, _entries, _saves, _savesAt, _bios))); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { StatusText = L.F("Could not save the library: {0}", e.Message); }
     }
 }

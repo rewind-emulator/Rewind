@@ -1,3 +1,4 @@
+using Rewind.Core.Services;
 using System.ComponentModel;
 using Rewind.Core.Models;
 
@@ -59,7 +60,7 @@ public sealed class GameCard : ContentView
         if (_game is null) return;
         _game.PropertyChanged += OnChanged; // box art arrives later
         _title.Text = _game.Title;
-        _system.Text = _game.IsMissing ? $"{_game.System} · File not found" : _game.System;
+        _system.Text = _game.IsMissing ? $"{_game.System} · {L.T("File not found")}" : _game.System;
         _picked.IsVisible = _game.IsPicked;
         // A game whose file is gone is drawn grey.
         _art.Opacity = _title.Opacity = _game.IsMissing ? 0.35 : 1;

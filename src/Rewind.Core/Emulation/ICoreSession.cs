@@ -20,6 +20,8 @@ public interface ICoreSession : IDisposable
     short[] GetAudio();
     void SetButton(int port, GameButton button, bool pressed);
     void SetAnalog(int port, int stick, int x, int y);
+    /// <summary>A touch on the picture: -32767 to 32767 both ways.</summary>
+    void SetPointer(int x, int y, bool pressed);
     bool SetControllerDevice(int port, int device);
     int DiscCount { get; }
     int Disc { get; }

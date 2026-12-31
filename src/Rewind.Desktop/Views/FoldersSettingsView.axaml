@@ -1,17 +1,18 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:r="using:Rewind.Desktop"
              x:Class="Rewind.Desktop.Views.FoldersSettingsView">
   <StackPanel Spacing="14">
-    <TextBlock Text="Game folders" Classes="h2" />
+    <TextBlock Text="{r:T 'Game folders'}" Classes="h2" />
     <TextBlock Classes="muted" TextWrapping="Wrap"
-               Text="Rewind searches these folders and their subfolders. Removing a folder here does not delete any file." />
+               Text="{r:T 'Rewind searches these folders and their subfolders. Removing a folder here does not delete any file.'}" />
     <ItemsControl ItemsSource="{Binding Folders}">
       <ItemsControl.ItemTemplate>
         <DataTemplate>
           <Border Classes="card" Padding="14" Margin="0,0,0,8">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
               <TextBlock Text="{Binding}" VerticalAlignment="Center" TextWrapping="Wrap" />
-              <Button Grid.Column="1" Classes="ghost" Content="Remove"
+              <Button Grid.Column="1" Classes="ghost" Content="{r:T 'Remove'}"
                       Command="{Binding $parent[UserControl].DataContext.Catalog.RemoveFolderCommand}"
                       CommandParameter="{Binding}" />
             </Grid>
@@ -20,20 +21,22 @@
       </ItemsControl.ItemTemplate>
     </ItemsControl>
     <StackPanel Orientation="Horizontal" Spacing="10">
-      <Button Classes="accent" Content="Add folder" Command="{Binding Catalog.AddFolderCommand}" />
-      <Button Classes="ghost" Content="Rescan" Command="{Binding Catalog.ScanCommand}" />
+      <Button Classes="accent" Content="{r:T 'Add folder'}" Command="{Binding Catalog.AddFolderCommand}" />
+      <Button Classes="ghost" Content="{r:T 'Rescan'}" Command="{Binding Catalog.ScanCommand}" />
       <Button Classes="ghost" Content="{Binding RemoveMissingText}" IsVisible="{Binding HasMissing}" Command="{Binding RemoveMissingCommand}" />
       <Button Classes="ghost" Content="{Binding RestoreText}" IsVisible="{Binding HasRemoved}" Command="{Binding RestoreCommand}" />
     </StackPanel>
     <TextBlock Text="{Binding Catalog.StatusText}" Classes="muted small" TextWrapping="Wrap" />
 
-    <TextBlock Text="BOX ART" Classes="label" />
+    <ContentControl x:Name="Storage" />
+
+    <TextBlock Text="{r:T 'BOX ART'}" Classes="label" />
     <Border Classes="card" Padding="20,10">
       <Grid ColumnDefinitions="*,Auto" Margin="0,6">
         <StackPanel>
-          <TextBlock Text="Download box art automatically" />
+          <TextBlock Text="{r:T 'Download box art automatically'}" />
           <TextBlock Classes="muted small" TextWrapping="Wrap"
-                     Text="Asks public game databases on GitHub for a picture of each game, by its name or ID. You can always choose your own picture for a game." />
+                     Text="{r:T 'Asks public game databases on GitHub for a picture of each game, by its name or ID. You can always choose your own picture for a game.'}" />
         </StackPanel>
         <ToggleSwitch Grid.Column="1" OnContent="" OffContent="" IsChecked="{Binding Settings.DownloadArt}" />
       </Grid>

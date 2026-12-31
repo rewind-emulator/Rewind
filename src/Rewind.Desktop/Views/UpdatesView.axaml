@@ -1,22 +1,23 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:r="using:Rewind.Desktop"
              x:Class="Rewind.Desktop.Views.UpdatesView">
   <StackPanel Spacing="14">
     <TextBlock Text="Rewind" Classes="h2" IsVisible="{Binding HasAppUpdates}" />
     <Border Classes="card" Padding="14" IsVisible="{Binding HasAppUpdates}">
       <StackPanel Spacing="10">
         <TextBlock Text="{Binding AppStatus}" TextWrapping="Wrap" />
-        <CheckBox Content="Check for updates when Rewind starts" IsChecked="{Binding Settings.CheckUpdates}" />
+        <CheckBox Content="{r:T 'Check for updates when Rewind starts'}" IsChecked="{Binding Settings.CheckUpdates}" />
         <StackPanel Orientation="Horizontal" Spacing="10">
-          <Button Classes="ghost" Content="Check for updates" Command="{Binding CheckCommand}" />
-          <Button Classes="accent" Content="Update Rewind" Command="{Binding UpdateAppCommand}" IsVisible="{Binding UpdateAvailable}" />
+          <Button Classes="ghost" Content="{r:T 'Check for updates'}" Command="{Binding CheckCommand}" />
+          <Button Classes="accent" Content="{r:T 'Update Rewind'}" Command="{Binding UpdateAppCommand}" IsVisible="{Binding UpdateAvailable}" />
         </StackPanel>
       </StackPanel>
     </Border>
 
-    <TextBlock Text="Emulators and cores" Classes="h2" Margin="0,10,0,0" />
+    <TextBlock Text="{r:T 'Emulators and cores'}" Classes="h2" Margin="0,10,0,0" />
     <TextBlock Classes="muted" TextWrapping="Wrap"
-               Text="Rewind picks the right one for each console. Downloads come from libretro and the official GitHub releases." />
+               Text="{r:T 'Rewind picks the right one for each console. Downloads come from libretro and the official GitHub releases.'}" />
     <ItemsControl ItemsSource="{Binding Components}">
       <ItemsControl.ItemTemplate>
         <DataTemplate>
@@ -32,9 +33,9 @@
               <StackPanel Grid.Column="1" Spacing="6" VerticalAlignment="Center" Width="110">
                 <Button Classes="ghost" HorizontalAlignment="Stretch" Content="{Binding ActionText}"
                         Command="{Binding InstallCommand}" IsEnabled="{Binding CanAct}" />
-                <Button Classes="ghost" HorizontalAlignment="Stretch" Content="Previous" IsVisible="{Binding CanRestore}"
+                <Button Classes="ghost" HorizontalAlignment="Stretch" Content="{r:T 'Previous'}" IsVisible="{Binding CanRestore}"
                         Command="{Binding RestoreCommand}" />
-                <Button Classes="ghost" HorizontalAlignment="Stretch" Content="Remove" IsVisible="{Binding CanRemove}"
+                <Button Classes="ghost" HorizontalAlignment="Stretch" Content="{r:T 'Remove'}" IsVisible="{Binding CanRemove}"
                         Command="{Binding RemoveCommand}" />
               </StackPanel>
             </Grid>

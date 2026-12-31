@@ -116,6 +116,12 @@ public sealed record PadDesign(PadButton[] Face, PadButton[] Left, PadButton[] R
             new PadButton[] { new("START", GameButton.Start) }, Stick: true),
 
         "PlayStation 3" => For("PlayStation 2"),
+        "PlayStation Vita" => For("PSP"),
+        "Nintendo 3DS" => new(Diamond("X", "A", "B", "Y", new[] { "#666666", "#666666", "#666666", "#666666" }),
+            new PadButton[] { new("L", GameButton.L), new("ZL", GameButton.L2) },
+            new PadButton[] { new("R", GameButton.R), new("ZR", GameButton.R2) }, SelectStart, Stick: true),
+        "Atari ST" or "Atari 800" => new(Pair("2", "1"), None, None,
+            new PadButton[] { new("SELECT", GameButton.Select), new("START", GameButton.Start) }, Stick: true),
         "Xbox" or "Xbox 360" => new(Diamond("Y", "B", "A", "X", new[] { "#D9A21B", "#C0392B", "#2E8B57", "#2D6CDF" }),
             new PadButton[] { new("LB", GameButton.L), new("LT", GameButton.L2), new("LS", GameButton.L3) },
             new PadButton[] { new("RB", GameButton.R), new("RT", GameButton.R2), new("RS", GameButton.R3) },

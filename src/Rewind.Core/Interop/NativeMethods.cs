@@ -89,6 +89,9 @@ internal static class NativeMethods
     public static extern void Rewind_SetAnalog(IntPtr handle, int port, int stick, int x, int y);
 
     [DllImport(Lib, CallingConvention = Call)]
+    public static extern void Rewind_SetPointer(IntPtr handle, int x, int y, [MarshalAs(Bool)] bool pressed);
+
+    [DllImport(Lib, CallingConvention = Call)]
     [return: MarshalAs(Bool)]
     public static extern bool Rewind_SetControllerDevice(IntPtr handle, int port, int device);
 

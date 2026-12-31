@@ -7,7 +7,8 @@ param(
         'fceumm', 'bsnes', 'gambatte', 'mgba', 'melondsds', 'mednafen_vb', 'mupen64plus_next_gles3', 'dolphin',
         'pcsx_rearmed', 'armsx2', 'ppsspp', 'gearsystem', 'blastem', 'clownmdemu', 'yabasanshiro', 'flycast',
         'stella', 'a5200', 'prosystem', 'handy', 'virtualjaguar',
-        'rpcs3', 'xemu', 'xenia_edge'))
+        'rpcs3', 'xemu', 'xenia_edge',
+        'azahar', 'vita3k', 'atari800', 'hatari'))
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -20,13 +21,13 @@ try {
         $out = "$root\build\android-cores\$one"
         New-Item -ItemType Directory -Force $out | Out-Null
         foreach ($core in $Cores) {
-            $file = "${core}_libretro_android.so"
+            $file = if ($core -eq 'azahar') { "${core}_libretro.so" } else { "${core}_libretro_android.so" }
             try {
                 Invoke-WebRequest "https://buildbot.libretro.com/nightly/android/latest/$one/$file.zip" -OutFile "$temp\core.zip" -UseBasicParsing
                 Expand-Archive "$temp\core.zip" -DestinationPath "$temp\$one-$core" -Force
                 # Android only unpacks libraries whose name starts with "lib".
-                Move-Item "$temp\$one-$core\$file" "$out\lib$file" -Force
-                "{0,-10} {1,-24} {2,6:N1} MB" -f $one, $core, ((Get-Item "$out\lib$file").Length / 1MB)
+                Move-Item "$temp\$one-$core\$file" "$out\lib${core}_libretro_android.so" -Force
+                "{0,-10} {1,-24} {2,6:N1} MB" -f $one, $core, ((Get-Item "$out\lib${core}_libretro_android.so").Length / 1MB)
             }
             catch { Write-Warning "$one $core : $($_.Exception.Message)" }
         }

@@ -1,3 +1,4 @@
+using Rewind.Core.Services;
 using System.ComponentModel;
 using Android.App;
 using Android.Graphics.Drawables;
@@ -38,6 +39,7 @@ public sealed class PlayerActivity : ComponentActivity, InputManager.IInputDevic
         var choices = OptionStore.Merged(coreKey, player.Game.Id);
         var picture = new GameView(this, choices.GetValueOrDefault(OptionStore.Scaling, settings.Scaling),
             choices.GetValueOrDefault(OptionStore.Filter, settings.Filter));
+        picture.UprightShare = PadView.UprightShare(player.SystemName);
         _pad = new PadView(this, player.SystemName, player.Game.Id,
             int.TryParse(choices.GetValueOrDefault(OptionStore.Controller), out var kind) ? kind : EmulationRunner.WiiNunchuk, settings, GameLauncher.Pads, OpenMenu);
         _pad.Runner = runner;
@@ -87,6 +89,16 @@ public sealed class PlayerActivity : ComponentActivity, InputManager.IInputDevic
                 && now.LeftMargin == wanted.LeftMargin && now.TopMargin == wanted.TopMargin) return;
             window.LayoutParameters = wanted;
         }
+        if (Rewind.Core.Library.GameSystems.HasTouchScreen(player.SystemName))
+            pad.PictureAt = (x, y, inside) =>
+            {
+                var (width, height, aspect) = picture.Direct ? size : _last is { } f ? (f.Width, f.Height, f.Aspect) : (0, 0, 0d);
+                if (width == 0 || screen.Width == 0) return null;
+                using var at = picture.Target(screen.Width, screen.Height, width, height, aspect);
+                if (inside && !at.Contains(x, y)) return null;
+                static short Across(float part) => (short)((Math.Clamp(part, 0, 1) * 2 - 1) * short.MaxValue);
+                return (Across((x - at.Left) / at.Width()), Across((y - at.Top) / at.Height()));
+            };
         runner.ScreenSizeChanged += (width, height, aspect) => RunOnUiThread(() =>
         {
             size = (width, height, aspect);
@@ -163,7 +175,7 @@ public sealed class PlayerActivity : ComponentActivity, InputManager.IInputDevic
         var cover = new LinearLayout(this) { Orientation = Orientation.Vertical, Clickable = true, Focusable = true };
         cover.SetGravity(GravityFlags.Center);
         cover.SetBackgroundColor(Android.Graphics.Color.Argb(217, 0, 0, 0));
-        var words = new TextView(this) { Text = "Saving…", TextSize = 18, Gravity = GravityFlags.Center };
+        var words = new TextView(this) { Text = L.T("Saving…"), TextSize = 18, Gravity = GravityFlags.Center };
         words.SetTextColor(Android.Graphics.Color.White);
         words.SetPadding(0, 32, 0, 0);
         cover.AddView(new Android.Widget.ProgressBar(this), new LinearLayout.LayoutParams(-2, -2));

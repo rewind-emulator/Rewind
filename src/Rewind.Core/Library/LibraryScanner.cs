@@ -1,3 +1,4 @@
+using Rewind.Core.Services;
 using System.Security.Cryptography;
 
 namespace Rewind.Core.Library;
@@ -35,11 +36,11 @@ public sealed record ScanResult(List<LibraryEntry> Games, List<string> Unrecogni
     public string Notice()
     {
         static string Names(List<string> paths) => string.Join(", ", paths.Take(3).Select(Path.GetFileName))
-            + (paths.Count > 3 ? $" and {paths.Count - 3} more" : "");
+            + (paths.Count > 3 ? " " + L.F("and {0} more", paths.Count - 3) : "");
         var parts = new List<string>();
-        if (Damaged.Count > 0) parts.Add($"Damaged or incomplete: {Names(Damaged)}.");
-        if (Unrecognized.Count > 0) parts.Add($"Console unknown (put in a folder named after it): {Names(Unrecognized)}.");
-        if (Archives > 0) parts.Add($"{Archives} .7z or .rar {(Archives == 1 ? "file" : "files")} skipped: extract to play.");
+        if (Damaged.Count > 0) parts.Add(L.F("Damaged or incomplete: {0}.", Names(Damaged)));
+        if (Unrecognized.Count > 0) parts.Add(L.F("Console unknown (put in a folder named after it): {0}.", Names(Unrecognized)));
+        if (Archives > 0) parts.Add(L.F(".7z or .rar files skipped: {0}. Extract them to play.", Archives));
         return string.Join(" ", parts);
     }
 }
@@ -50,7 +51,7 @@ public static class LibraryScanner
     private const int CurrentSchema = 1;
     private static readonly EnumerationOptions Everything = new() { IgnoreInaccessible = true };
 
-    public static ScanResult Scan(IReadOnlyList<string> folders, IReadOnlyList<LibraryEntry> known)
+    public static ScanResult Scan(IReadOnlyList<string> folders, IReadOnlyList<LibraryEntry> known, IReadOnlyList<string>? apart = null)
     {
         var cached = known.GroupBy(g => g.Path, StringComparer.OrdinalIgnoreCase)
                           .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
@@ -60,7 +61,7 @@ public static class LibraryScanner
         var archives = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var root in folders.Where(Directory.Exists))
-        foreach (var (path, game) in Candidates(root))
+        foreach (var (path, game) in Candidates(root, apart ?? Array.Empty<string>()))
         {
             if (found.ContainsKey(path)) continue;
             cached.TryGetValue(path, out var old);
@@ -148,7 +149,7 @@ public static class LibraryScanner
     /// Every file worth looking at. A game that is a folder (extracted PS3, Xbox, PSP) is returned once,
     /// with its identity, and its insides are not scanned.
     /// </summary>
-    private static IEnumerable<(string Path, Identification? Game)> Candidates(string root)
+    private static IEnumerable<(string Path, Identification? Game)> Candidates(string root, IReadOnlyList<string> apart)
     {
         var pending = new Stack<string>();
         pending.Push(System.IO.Path.GetFullPath(root));
@@ -167,7 +168,7 @@ public static class LibraryScanner
             if (FolderGame(folder) is { } whole) { yield return whole; continue; }
 
             foreach (var sub in subfolders)
-                if ((File.GetAttributes(sub) & FileAttributes.ReparsePoint) == 0) pending.Push(sub); // links could loop
+                if (!apart.Contains(sub, StringComparer.OrdinalIgnoreCase) && (File.GetAttributes(sub) & FileAttributes.ReparsePoint) == 0) pending.Push(sub); // links could loop
 
             var parts = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var sheet in files.Where(f => System.IO.Path.GetExtension(f).ToLowerInvariant() is ".cue" or ".gdi" or ".m3u"))

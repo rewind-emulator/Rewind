@@ -21,13 +21,15 @@ public partial class App : Application
         if (library.Catalog.Folders.Contains(old) && !Directory.EnumerateFiles(old, "*", SearchOption.AllDirectories).Any())
             library.Catalog.RemoveFolderCommand.Execute(old);
         Theme.Use(this, main.Settings);
-        var window = new Window(new AppShell(main));
+        var window = new Window(main.Settings.SetupDone ? new AppShell(main) : new Views.SetupPage(main));
         main.Settings.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName != nameof(AppSettings.ThemeName)) return;
+            if (e.PropertyName is not (nameof(AppSettings.ThemeName) or nameof(AppSettings.Language) or nameof(AppSettings.SetupDone))) return;
             // The pages take their colours when they are made: make them again, back on Settings.
             Theme.Use(this, main.Settings);
-            window.Page = new AppShell(main, openSettings: true);
+            window.Page = main.Settings.SetupDone
+                ? new AppShell(main, openSettings: e.PropertyName != nameof(AppSettings.SetupDone))
+                : new Views.SetupPage(main);
             (Platform.CurrentActivity as MainActivity)?.FitBars();
         };
         return window;

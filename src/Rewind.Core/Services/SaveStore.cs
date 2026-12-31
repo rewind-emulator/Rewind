@@ -8,6 +8,12 @@ public sealed class SaveStore
 
     public static string SystemFolder => Path.Combine(Root, "system");
 
+    private static string? _saves;
+    /// <summary>Where the games' saves are: in the user's games folder once one is chosen (see SaveHome).</summary>
+    public static string SavesFolder { get => _saves ?? Path.Combine(Root, "saves"); set => _saves = value; }
+    /// <summary>The saves of a data folder: the user's choice for Rewind's own.</summary>
+    public static string SavesUnder(string root) => root == Root ? SavesFolder : Path.Combine(root, "saves");
+
     private readonly string _root;
     private readonly string _id;
 
@@ -20,7 +26,7 @@ public sealed class SaveStore
     }
 
     /// <summary>Everything this game has saved. Cloud sync copies this folder.</summary>
-    public string Folder => Path.Combine(_root, "saves", _id);
+    public string Folder => Path.Combine(SavesUnder(_root), _id);
     /// <summary>Where the core writes files of its own, such as memory cards.</summary>
     public string CoreFolder => Path.Combine(Folder, "core");
     public string BatteryPath => Path.Combine(Folder, "battery.srm");
@@ -38,7 +44,7 @@ public sealed class SaveStore
     // Earlier versions kept all games together in saves\ and states\.
     private void MoveOldLayout()
     {
-        Move(Path.Combine(_root, "saves", _id + ".srm"), BatteryPath);
+        Move(Path.Combine(SavesUnder(_root), _id + ".srm"), BatteryPath);
         for (var slot = 1; slot <= 5; slot++)
             Move(Path.Combine(_root, "states", $"{_id}.slot{slot}.state"), StatePath(slot));
 

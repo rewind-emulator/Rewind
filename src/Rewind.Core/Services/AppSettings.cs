@@ -9,6 +9,12 @@ public partial class AppSettings : ObservableObject
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
     private bool _loading;
 
+    // Language of the app; empty follows the system's
+    [ObservableProperty] private string _language = "";
+    partial void OnLanguageChanged(string value) => L.Use(value);
+    /// <summary>Whether the first-run screen has been passed.</summary>
+    [ObservableProperty] private bool _setupDone;
+
     // Appearance
     [ObservableProperty] private string _themeName = "Midnight";
     [ObservableProperty] private string _layoutName = "Classic";
@@ -70,12 +76,14 @@ public partial class AppSettings : ObservableObject
         }
         catch { /* corrupt settings file: fall back to defaults */ }
         s._loading = false;
+        L.Use(s.Language);
         s.PropertyChanged += (_, _) => s.Save();
         return s;
     }
 
     private void CopyFrom(AppSettings o)
     {
+        Language = o.Language; SetupDone = o.SetupDone;
         ThemeName = o.ThemeName; LayoutName = o.LayoutName;
         Scaling = o.Scaling; Filter = o.Filter; VSync = o.VSync; ShowFps = o.ShowFps;
         CheckUpdates = o.CheckUpdates; DownloadArt = o.DownloadArt; BigPictureMode = o.BigPictureMode;

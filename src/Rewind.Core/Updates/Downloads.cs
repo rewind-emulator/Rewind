@@ -1,3 +1,4 @@
+using Rewind.Core.Services;
 using System.Net;
 using System.Security.Cryptography;
 
@@ -61,12 +62,12 @@ public sealed class Downloads
     /// <summary>What went wrong, in words for the user.</summary>
     public static string Explain(Exception e) => e switch
     {
-        HttpRequestException { StatusCode: HttpStatusCode.NotFound } => "Not found on the server.",
-        HttpRequestException { StatusCode: HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests } => "The server refused: too many requests. Try again later.",
-        HttpRequestException => "Could not reach the server. Check your internet connection.",
-        OperationCanceledException => "The server took too long to answer.",
+        HttpRequestException { StatusCode: HttpStatusCode.NotFound } => L.T("Not found on the server."),
+        HttpRequestException { StatusCode: HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests } => L.T("The server refused: too many requests. Try again later."),
+        HttpRequestException => L.T("Could not reach the server. Check your internet connection."),
+        OperationCanceledException => L.T("The server took too long to answer."),
         InvalidDataException => e.Message,
-        UnauthorizedAccessException or IOException => $"Could not write the files. Close any running game and try again. ({e.Message})",
+        UnauthorizedAccessException or IOException => L.F("Could not write the files. Close any running game and try again. ({0})", e.Message),
         _ => e.Message,
     };
 }

@@ -60,10 +60,16 @@ public sealed class LibraryWatcher : IDisposable
                     IncludeSubdirectories = true,
                     NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.Size,
                 };
-                watcher.Created += (_, _) => Schedule();
-                watcher.Deleted += (_, _) => Schedule();
-                watcher.Changed += (_, _) => Schedule();
-                watcher.Renamed += (_, _) => Schedule();
+                // Saving a game is no change to the library.
+                var saves = Services.SaveStore.SavesFolder + Path.DirectorySeparatorChar;
+                void Seen(object _, FileSystemEventArgs e)
+                {
+                    if (!e.FullPath.StartsWith(saves, StringComparison.OrdinalIgnoreCase)) Schedule();
+                }
+                watcher.Created += Seen;
+                watcher.Deleted += Seen;
+                watcher.Changed += Seen;
+                watcher.Renamed += (s, e) => Seen(s, e);
                 watcher.Error += (_, _) => Schedule();
                 watcher.EnableRaisingEvents = true;
                 _watchers.Add(watcher);

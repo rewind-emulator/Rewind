@@ -201,6 +201,14 @@ public:
             return index < 2 && id < 2 ? sticks[port][index][id] : 0;
         }
 
+        // A finger or the mouse on the picture, for consoles with a touch screen.
+        if ((device & RETRO_DEVICE_MASK) == RETRO_DEVICE_POINTER) {
+            if (port != 0 || index != 0) return 0;
+            if (id == RETRO_DEVICE_ID_POINTER_X) return pointerX;
+            if (id == RETRO_DEVICE_ID_POINTER_Y) return pointerY;
+            return id == RETRO_DEVICE_ID_POINTER_PRESSED || id == RETRO_DEVICE_ID_POINTER_COUNT ? pointerDown : 0;
+        }
+
         if (device != RETRO_DEVICE_JOYPAD || id >= MAX_BUTTONS) {
             return 0;
         }
@@ -228,6 +236,7 @@ public:
     std::string controllers;
     bool buttons[MAX_PORTS][MAX_BUTTONS] = {};
     int16_t sticks[MAX_PORTS][2][2] = {};
+    int16_t pointerX = 0, pointerY = 0, pointerDown = 0;
 };
 
 class SimpleLogger : public lrcpp::Logger {
@@ -922,6 +931,14 @@ REWIND_API void Rewind_SetAnalog(void* handle, int port, int stick, int x, int y
     if (port < 0 || port >= (int)MemoryInput::MAX_PORTS || stick < 0 || stick > 1) return;
     ctx->input.sticks[port][stick][0] = static_cast<int16_t>(x);
     ctx->input.sticks[port][stick][1] = static_cast<int16_t>(y);
+}
+
+// x and y run from -32767 to 32767 over the whole picture; y grows downwards.
+REWIND_API void Rewind_SetPointer(void* handle, int x, int y, bool pressed) {
+    RewindContext* ctx = enter(handle);
+    ctx->input.pointerX = static_cast<int16_t>(x);
+    ctx->input.pointerY = static_cast<int16_t>(y);
+    ctx->input.pointerDown = pressed ? 1 : 0;
 }
 
 } // extern "C"

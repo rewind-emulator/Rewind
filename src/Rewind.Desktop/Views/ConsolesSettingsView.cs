@@ -1,3 +1,4 @@
+using Rewind.Core.Services;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
@@ -21,7 +22,7 @@ public sealed class ConsolesSettingsView : UserControl
     {
         if (DataContext is not ConsolesSettingsViewModel vm) return;
         var rows = new StackPanel { Spacing = 6 };
-        var title = new TextBlock { Text = "Consoles" };
+        var title = new TextBlock { Text = L.T("Consoles") };
         title.Classes.Add("h1");
         rows.Children.Add(title);
         foreach (var maker in vm.Consoles.GroupBy(c => c.Maker))

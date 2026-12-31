@@ -61,7 +61,8 @@ public sealed class LibretroThumbnailsSource : IArtSource
     private static readonly Dictionary<string, string> Repositories = new()
     {
         ["Atari 2600"] = "Atari - 2600", ["Atari 5200"] = "Atari - 5200", ["Atari 7800"] = "Atari - 7800",
-        ["Atari Lynx"] = "Atari - Lynx", ["Atari Jaguar"] = "Atari - Jaguar",
+        ["Atari Lynx"] = "Atari - Lynx", ["Atari 800"] = "Atari - 8-bit", ["Atari ST"] = "Atari - ST",
+        ["Nintendo 3DS"] = "Nintendo - Nintendo 3DS", ["PlayStation Vita"] = "Sony - PlayStation Vita", ["Atari Jaguar"] = "Atari - Jaguar",
        
         ["NES"] = "Nintendo - Nintendo Entertainment System", ["Famicom Disk System"] = "Nintendo - Family Computer Disk System",
         ["SNES"] = "Nintendo - Super Nintendo Entertainment System", ["Game Boy"] = "Nintendo - Game Boy",

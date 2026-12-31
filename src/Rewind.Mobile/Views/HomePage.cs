@@ -25,7 +25,7 @@ public sealed class HomePage : ContentPage
     {
         (_all, _recent) = (all, recent);
         Title = "Rewind";
-        ToolbarItems.Add(new ToolbarItem { Text = "Scan", Command = all.Catalog.ScanCommand });
+        ToolbarItems.Add(new ToolbarItem { Text = L.T("Scan"), Command = all.Catalog.ScanCommand });
         var status = new Label { FontSize = 12, TextColor = Theme.Muted, Margin = new Thickness(6, 0) };
         status.SetBinding(Label.TextProperty, new Binding(nameof(GameCatalog.StatusText), source: all.Catalog));
         _list = new CollectionView
@@ -34,7 +34,7 @@ public sealed class HomePage : ContentPage
             Header = new VerticalStackLayout { Spacing = 10, Padding = new Thickness(0, 10, 0, 4), Children = { _hero, _chips, status } },
             EmptyView = new Label
             {
-                Text = "No games yet. Choose your games folder in Settings (open the sidebar), then tap Scan.", Padding = 24, FontSize = 13,
+                Text = L.T("No games yet. Choose your games folder in Settings (open the sidebar), then tap Scan."), Padding = 24, FontSize = 13,
                 TextColor = Theme.Muted, HorizontalTextAlignment = TextAlignment.Center,
             },
             Margin = new Thickness(8, 0),
@@ -76,7 +76,7 @@ public sealed class HomePage : ContentPage
         remove.Clicked += async (_, _) =>
         {
             var count = _all.PickedCount;
-            if (count > 0 && await DisplayAlertAsync("Remove from the list", $"Remove {count} games? Their files and saves are kept.", "Remove", "Cancel"))
+            if (count > 0 && await DisplayAlertAsync(L.T("Remove from the list"), L.F("Remove {0} games? Their files and saves are kept.", count), L.T("Remove"), L.T("Cancel")))
                 _all.RemovePicked();
         };
         var bar = new Grid
@@ -130,13 +130,13 @@ public sealed class HomePage : ContentPage
         Widgets.Art(art, game, flat ? 30 : 48);
         var resume = new Button
         {
-            Text = Widgets.CanResume(game) ? "▶  Resume" : "▶  Play", BackgroundColor = Theme.Accent, TextColor = Colors.White,
+            Text = L.T(Widgets.CanResume(game) ? "▶  Resume" : "▶  Play"), BackgroundColor = Theme.Accent, TextColor = Colors.White,
             CornerRadius = 18, HeightRequest = 38, Padding = new Thickness(18, 0), HorizontalOptions = LayoutOptions.Start,
         };
         resume.Clicked += async (_, _) =>
         {
             await Anim.Press(resume);
-            if (Player.GameLauncher.Play(game, Widgets.CanResume(game)) is { } problem) await DisplayAlertAsync(game.Title, problem, "OK");
+            if (Player.GameLauncher.Play(game, Widgets.CanResume(game)) is { } problem) await DisplayAlertAsync(game.Title, problem, L.T("OK"));
         };
         var words = new VerticalStackLayout
         {

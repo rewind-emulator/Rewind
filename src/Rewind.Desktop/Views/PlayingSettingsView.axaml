@@ -1,0 +1,42 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:r="using:Rewind.Desktop"
+             x:Class="Rewind.Desktop.Views.PlayingSettingsView">
+  <StackPanel Spacing="4">
+    <TextBlock Text="{r:T 'Playing'}" Classes="h2" />
+    <TextBlock Text="{r:T 'How games are run and saved.'}" Classes="muted" Margin="0,0,0,12" />
+
+    <Border Classes="card" Padding="20,8">
+      <StackPanel>
+        <Grid ColumnDefinitions="*,Auto" Margin="0,10">
+          <StackPanel><TextBlock Text="{r:T 'Save where you left off'}" /><TextBlock Text="{r:T 'A save state on leaving a game, taken up again the next time'}" Classes="muted small" TextWrapping="Wrap" /></StackPanel>
+          <ToggleSwitch Grid.Column="1" OnContent="" OffContent="" IsChecked="{Binding Settings.SaveOnExit}" />
+        </Grid>
+        <Border Height="1" Background="{DynamicResource LineBrush}" />
+        <Grid ColumnDefinitions="*,Auto" Margin="0,10">
+          <StackPanel><TextBlock Text="{r:T 'Rewind the game'}" /><TextBlock Text="{r:T 'Hold Backspace, Select + L2 or the bar\'s button. Up to PS1 and N64; from the next game'}" Classes="muted small" TextWrapping="Wrap" /></StackPanel>
+          <ToggleSwitch Grid.Column="1" OnContent="" OffContent="" IsChecked="{Binding Settings.Rewind}" />
+        </Grid>
+        <Border Height="1" Background="{DynamicResource LineBrush}" />
+        <Grid ColumnDefinitions="*,280" Margin="0,10">
+          <StackPanel><TextBlock Text="{r:T 'Rewind memory (MB)'}" /><TextBlock Text="{r:T 'More goes further back'}" Classes="muted small" /></StackPanel>
+          <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{Binding RewindMemories}" SelectedItem="{Binding Settings.RewindMemory}" />
+        </Grid>
+        <Border Height="1" Background="{DynamicResource LineBrush}" />
+        <Grid ColumnDefinitions="*,280" Margin="0,10">
+          <StackPanel><TextBlock Text="{r:T 'Xbox games run in'}" /><TextBlock Text="{r:T 'The core keeps our menu and save states. Embedding is experimental'}" Classes="muted small" TextWrapping="Wrap" /></StackPanel>
+          <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{Binding RunModes}" SelectedItem="{Binding Settings.XboxMode}">
+            <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Converter={x:Static r:TranslateConverter.Instance}}" /></DataTemplate></ComboBox.ItemTemplate>
+          </ComboBox>
+        </Grid>
+        <Border Height="1" Background="{DynamicResource LineBrush}" />
+        <Grid ColumnDefinitions="*,280" Margin="0,10">
+          <StackPanel><TextBlock Text="{r:T 'Xbox 360 games run in'}" /><TextBlock Text="{r:T 'Some games only work one way: try another if one fails'}" Classes="muted small" TextWrapping="Wrap" /></StackPanel>
+          <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{Binding RunModes}" SelectedItem="{Binding Settings.Xbox360Mode}">
+            <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Converter={x:Static r:TranslateConverter.Instance}}" /></DataTemplate></ComboBox.ItemTemplate>
+          </ComboBox>
+        </Grid>
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</UserControl>

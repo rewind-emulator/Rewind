@@ -1,9 +1,10 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:r="using:Rewind.Desktop"
              x:Class="Rewind.Desktop.Views.PlayerView">
   <!-- The picture keeps its shape and fills the whole window; the bar slides in when the mouse goes to the bottom. -->
   <Grid x:Name="Root" Background="Black">
-    <Image x:Name="Screen" Stretch="Uniform" RenderOptions.BitmapInterpolationMode="None" />
+    <Image x:Name="Screen" FlowDirection="LeftToRight" Stretch="Uniform" RenderOptions.BitmapInterpolationMode="None" />
     <TextBlock x:Name="Message" Text="{Binding ScreenMessage}" Foreground="#AAAAAA" FontSize="14" Margin="16"
                TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center" HorizontalAlignment="Center" />
 
@@ -17,7 +18,7 @@
     <StackPanel VerticalAlignment="Bottom">
       <StackPanel Spacing="10" Margin="32,0,32,16" HorizontalAlignment="Center"
                   IsVisible="{Binding Download, Converter={x:Static ObjectConverters.IsNotNull}}">
-        <Button Classes="accent" HorizontalAlignment="Center" Content="Download and play"
+        <Button Classes="accent" HorizontalAlignment="Center" Content="{r:T 'Download and play'}"
                 Command="{Binding DownloadAndPlayCommand}" IsEnabled="{Binding Download.CanAct}" />
         <ProgressBar Width="320" Maximum="100" Value="{Binding Download.Progress}" IsVisible="{Binding Download.IsBusy}" />
         <TextBlock Text="{Binding Download.Status}" Classes="muted small" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="480" />
@@ -26,31 +27,31 @@
       <Border Classes="card" Padding="20,14" Margin="32,0,32,16" HorizontalAlignment="Center"
               IsVisible="{Binding Conflict, Converter={x:Static ObjectConverters.IsNotNull}}">
         <StackPanel Spacing="8">
-          <TextBlock Text="{Binding Conflict.LocalInfo, StringFormat='This device: {0}'}" />
-          <TextBlock Text="{Binding Conflict.CloudInfo, StringFormat='Cloud: {0}'}" />
-          <TextBlock Text="The one you do not keep is backed up." Classes="muted small" />
+          <TextBlock Text="{Binding Conflict.LocalInfo, Converter={x:Static r:TranslateConverter.Instance}, ConverterParameter='This device: {0}'}" />
+          <TextBlock Text="{Binding Conflict.CloudInfo, Converter={x:Static r:TranslateConverter.Instance}, ConverterParameter='Cloud: {0}'}" />
+          <TextBlock Text="{r:T 'The one you do not keep is backed up.'}" Classes="muted small" />
           <StackPanel Orientation="Horizontal" Spacing="8">
-            <Button Classes="ghost" Content="Keep this device" Command="{Binding KeepDeviceCommand}" />
-            <Button Classes="ghost" Content="Keep cloud" Command="{Binding KeepCloudCommand}" />
-            <Button Classes="ghost" Content="Play without syncing" Command="{Binding PlayWithoutSyncCommand}" />
+            <Button Classes="ghost" Content="{r:T 'Keep this device'}" Command="{Binding KeepDeviceCommand}" />
+            <Button Classes="ghost" Content="{r:T 'Keep cloud'}" Command="{Binding KeepCloudCommand}" />
+            <Button Classes="ghost" Content="{r:T 'Play without syncing'}" Command="{Binding PlayWithoutSyncCommand}" />
           </StackPanel>
         </StackPanel>
       </Border>
 
       <Border x:Name="Bar" Padding="20,12" Background="#E6101216" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0">
         <DockPanel>
-          <Button DockPanel.Dock="Left" Classes="ghost" Content="← Library" Command="{Binding BackCommand}" Margin="0,0,16,0" />
-          <Button x:Name="FullScreenButton" DockPanel.Dock="Right" Classes="ghost" Content="⛶ Full screen" Margin="8,0,0,0" Click="OnFullScreen" />
+          <Button DockPanel.Dock="Left" Classes="ghost" Content="{r:T '← Library'}" Command="{Binding BackCommand}" Margin="0,0,16,0" />
+          <Button x:Name="FullScreenButton" DockPanel.Dock="Right" Classes="ghost" Content="{r:T '⛶ Full screen'}" Margin="8,0,0,0" Click="OnFullScreen" />
           <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" IsVisible="{Binding CanControl}">
-            <Button x:Name="RewindButton" Classes="ghost" Content="⏪ Rewind" ToolTip.Tip="Hold · Backspace, or Select + L2 on a controller" IsVisible="{Binding CanRewind}" />
+            <Button x:Name="RewindButton" Classes="ghost" Content="{r:T '⏪ Rewind'}" ToolTip.Tip="{r:T 'Hold · Backspace, or Select + L2 on a controller'}" IsVisible="{Binding CanRewind}" />
             <Button Classes="ghost" Content="{Binding PauseText}" Command="{Binding TogglePauseCommand}" />
             <!-- Not a drop-down: its list is a window of its own, and the pointer going into it hid the bar and shut it. -->
-            <Button Classes="ghost" Content="‹" ToolTip.Tip="Previous slot" Command="{Binding PreviousSlotCommand}" />
+            <Button Classes="ghost" Content="‹" ToolTip.Tip="{r:T 'Previous slot'}" Command="{Binding PreviousSlotCommand}" />
             <TextBlock Text="{Binding SlotText}" MinWidth="48" TextAlignment="Center" VerticalAlignment="Center" />
-            <Button Classes="ghost" Content="›" ToolTip.Tip="Next slot" Command="{Binding NextSlotCommand}" />
-            <Button Classes="ghost" Content="Save state" Command="{Binding SaveStateCommand}" />
-            <Button Classes="ghost" Content="Load state" Command="{Binding LoadStateCommand}" />
-            <Button Classes="ghost" Content="Reset" Command="{Binding ResetCommand}" />
+            <Button Classes="ghost" Content="›" ToolTip.Tip="{r:T 'Next slot'}" Command="{Binding NextSlotCommand}" />
+            <Button Classes="ghost" Content="{r:T 'Save state'}" Command="{Binding SaveStateCommand}" />
+            <Button Classes="ghost" Content="{r:T 'Load state'}" Command="{Binding LoadStateCommand}" />
+            <Button Classes="ghost" Content="{r:T 'Reset'}" Command="{Binding ResetCommand}" />
           </StackPanel>
           <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
             <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
@@ -64,7 +65,7 @@
     <Border Background="#D9000000" IsVisible="{Binding IsSaving}">
       <StackPanel Spacing="16" HorizontalAlignment="Center" VerticalAlignment="Center">
         <ProgressBar IsIndeterminate="{Binding IsSaving}" Width="220" />
-        <TextBlock Text="Saving…" Foreground="White" FontSize="18" HorizontalAlignment="Center" />
+        <TextBlock Text="{r:T 'Saving…'}" Foreground="White" FontSize="18" HorizontalAlignment="Center" />
       </StackPanel>
     </Border>
   </Grid>

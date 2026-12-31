@@ -37,10 +37,10 @@ public partial class ComponentItem : ObservableObject
     {
         var installed = Component.Installed;
         var update = installed is not null && _latest is not null && installed.Id != _latest.Id;
-        Status = message ?? (installed is null ? "Not installed"
-            : update ? $"{installed.Label} · {(installed.Id.Length == 0 ? "latest" : "new")}: {_latest!.Label}"
-            : _latest is not null ? $"{installed.Label} · up to date" : installed.Label);
-        ActionText = installed is null ? "Download" : update ? "Update" : "Reinstall";
+        Status = message ?? (installed is null ? L.T("Not installed")
+            : update ? $"{installed.Label} · {L.T(installed.Id.Length == 0 ? "latest" : "new")}: {_latest!.Label}"
+            : _latest is not null ? L.F("{0} · up to date", installed.Label) : installed.Label);
+        ActionText = L.T(installed is null ? "Download" : update ? "Update" : "Reinstall");
         CanRemove = !IsBusy && Component.CanRemove;
         CanRestore = !IsBusy && Component.CanRestore;
     }
@@ -58,7 +58,7 @@ public partial class ComponentItem : ObservableObject
         if (IsBusy) return;
         IsBusy = true;
         Progress = 0;
-        Refresh("Downloading…");
+        Refresh(L.T("Downloading…"));
         string? failure = null;
         try
         {
@@ -119,12 +119,12 @@ public partial class UpdatesViewModel : ObservableObject
             {
                 _newer = await _updater.CheckAsync(_downloads);
                 UpdateAvailable = _newer is not null;
-                AppStatus = _newer is null ? $"Rewind {_updater.CurrentVersion} · up to date"
-                    : $"Rewind {_newer} is available (you have {_updater.CurrentVersion})";
+                AppStatus = _newer is null ? L.F("Rewind {0} · up to date", _updater.CurrentVersion)
+                    : L.F("Rewind {0} is available (you have {1})", _newer, _updater.CurrentVersion);
             }
             catch (HttpRequestException e) when (e.StatusCode == System.Net.HttpStatusCode.NotFound)
             {
-                AppStatus = $"Rewind {_updater.CurrentVersion} · no published releases found";
+                AppStatus = L.F("Rewind {0} · no published releases found", _updater.CurrentVersion);
             }
             catch (Exception e) { AppStatus = Downloads.Explain(e); }
         }
@@ -141,7 +141,7 @@ public partial class UpdatesViewModel : ObservableObject
         try
         {
             var version = _newer;
-            var progress = new Progress<double>(p => AppStatus = $"Downloading Rewind {version}… {p:P0}");
+            var progress = new Progress<double>(p => AppStatus = L.F("Downloading Rewind {0}… {1:P0}", version, p));
             await _updater.InstallAsync(_downloads, progress);
         }
         catch (Exception e) { AppStatus = Downloads.Explain(e); }

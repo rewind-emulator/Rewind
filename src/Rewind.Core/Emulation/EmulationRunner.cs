@@ -294,6 +294,17 @@ public sealed class EmulationRunner : IDisposable
 
     public void SetButton(GameButton button, bool pressed) => Volatile.Write(ref _buttons[(int)button], pressed);
 
+    private volatile int _touchAt;
+    private volatile bool _touching, _tapped;
+
+    /// <summary>A finger or the mouse on the picture, -32767 to 32767 both ways.</summary>
+    public void SetPointer(short x, short y, bool down)
+    {
+        _touchAt = (ushort)x | y << 16;
+        if (down) _tapped = true; // a tap shorter than a frame is still seen
+        _touching = down;
+    }
+
     // Requests are queued so that every native call happens on the emulation thread.
     public void Reset() => _commands.Enqueue(s => Report(s.Reset() ? "Game reset" : "This game cannot be reset"));
 
@@ -486,6 +497,11 @@ public sealed class EmulationRunner : IDisposable
         const short Tilted = 16000;
         bool Key(GameButton b) => Volatile.Read(ref _buttons[(int)b]);
         int Keys(GameButton negative, GameButton positive) => (Key(positive) ? short.MaxValue : 0) - (Key(negative) ? short.MaxValue : 0);
+
+        var down = _touching || _tapped;
+        _tapped = false;
+        var at = _touchAt;
+        session.SetPointer((short)at, (short)(at >> 16), down);
 
         for (var port = 0; port < IGamepads.Ports; port++)
         {

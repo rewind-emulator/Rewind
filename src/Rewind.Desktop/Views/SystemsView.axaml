@@ -1,12 +1,13 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:r="using:Rewind.Desktop"
              xmlns:app="using:Rewind.Desktop"
              x:Class="Rewind.Desktop.Views.SystemsView"
              Classes="arrive">
   <DockPanel Margin="36,32,16,0">
-    <TextBlock DockPanel.Dock="Top" Text="Systems" Classes="h1" Margin="0,0,0,24" />
+    <TextBlock DockPanel.Dock="Top" Text="{r:T 'Systems'}" Classes="h1" Margin="0,0,0,24" />
     <Grid>
-      <TextBlock Text="Consoles appear here once the library has games." Classes="muted" IsVisible="{Binding IsEmpty}"
+      <TextBlock Text="{r:T 'Consoles appear here once the library has games.'}" Classes="muted" IsVisible="{Binding IsEmpty}"
                  HorizontalAlignment="Center" VerticalAlignment="Center" />
       <ScrollViewer>
         <ItemsControl ItemsSource="{Binding Systems}" Margin="10,12,0,0">

@@ -13,10 +13,10 @@ public sealed record ConflictItem(GameItem Game, string LocalInfo, string CloudI
 
     public static ConflictItem From(GameItem game, SyncResult result) => new(game,
         When(result.LocalModified),
-        result.Cloud is { } cloud ? $"{cloud.Device}, {When(cloud.Modified)}" : "Unknown");
+        result.Cloud is { } cloud ? $"{cloud.Device}, {When(cloud.Modified)}" : L.T("Unknown"));
 
     private static string When(DateTimeOffset? time)
-        => time is { } t && t != default ? t.ToLocalTime().ToString("d MMM yyyy, HH:mm") : "Unknown";
+        => time is { } t && t != default ? t.ToLocalTime().ToString("d MMM yyyy, HH:mm") : L.T("Unknown");
 }
 
 public partial class CloudSyncViewModel : ObservableObject
@@ -41,7 +41,7 @@ public partial class CloudSyncViewModel : ObservableObject
             if (_ui is null) Apply(report);
             else _ui.Post(_ => Apply(report), null);
         };
-        StatusText = IsOn ? "Cloud sync is on" : "Cloud sync is off";
+        StatusText = L.T(IsOn ? "Cloud sync is on" : "Cloud sync is off");
     }
 
     public string ProviderName => _account?.Name ?? "Cloud";
@@ -56,14 +56,14 @@ public partial class CloudSyncViewModel : ObservableObject
     public bool IsOn => _sync.IsOn;
     public bool CanSync => IsOn && !IsSyncing;
     public bool HasConflicts => Conflicts.Count > 0;
-    public string ConflictText => Conflicts.Count == 1 ? "1 conflict to review" : $"{Conflicts.Count} conflicts to review";
+    public string ConflictText => Conflicts.Count == 1 ? L.T("1 conflict to review") : L.F("{0} conflicts to review", Conflicts.Count);
 
     private void Apply(SyncReport report)
     {
         var (game, result, error) = report;
         if (error is not null)
         {
-            StatusText = $"Sync failed: {error}";
+            StatusText = L.F("Sync failed: {0}", error);
             return;
         }
 
@@ -79,7 +79,7 @@ public partial class CloudSyncViewModel : ObservableObject
         };
         // A rescan makes new objects for the same games.
         foreach (var item in _catalog.Games.Append(game).Where(g => g.Id == game.Id)) item.Sync = state;
-        StatusText = $"Last synced {DateTime.Now:HH:mm}";
+        StatusText = L.F("Last synced {0:HH:mm}", DateTime.Now);
     }
 
     [RelayCommand]
@@ -87,14 +87,14 @@ public partial class CloudSyncViewModel : ObservableObject
     {
         if (_account is null || !CanSignIn) return;
         IsSigningIn = true;
-        StatusText = "Finish signing in in your browser…";
+        StatusText = L.T("Finish signing in in your browser…");
         try
         {
             await _account.SignInAsync();
-            AccountChanged("Signed in");
+            AccountChanged(L.T("Signed in"));
             await SyncNowAsync();
         }
-        catch (Exception e) { StatusText = $"Sign-in failed: {e.Message}"; }
+        catch (Exception e) { StatusText = L.F("Sign-in failed: {0}", e.Message); }
         finally { IsSigningIn = false; }
     }
 
@@ -103,7 +103,7 @@ public partial class CloudSyncViewModel : ObservableObject
     {
         _account?.SignOut();
         _sync.Forget();
-        AccountChanged("Cloud sync is off");
+        AccountChanged(L.T("Cloud sync is off"));
     }
 
     private void AccountChanged(string status)
@@ -121,15 +121,15 @@ public partial class CloudSyncViewModel : ObservableObject
     {
         if (!CanSync) return;
         IsSyncing = true;
-        StatusText = "Syncing…";
+        StatusText = L.T("Syncing…");
         var reports = await _sync.SyncAllAsync(_catalog.Games);
         IsSyncing = false;
 
         var failed = reports.FirstOrDefault(r => r.Error is not null);
         var sent = reports.Count(r => r.Result?.Outcome == SyncOutcome.Uploaded);
         var received = reports.Count(r => r.Result?.Outcome == SyncOutcome.Downloaded);
-        StatusText = failed is not null ? $"Sync failed for {failed.Game.Title}: {failed.Error}"
-            : $"Synced {DateTime.Now:HH:mm} · {sent} sent, {received} received";
+        StatusText = failed is not null ? L.F("Sync failed for {0}: {1}", failed.Game.Title, failed.Error)
+            : L.F("Synced {0:HH:mm} · {1} sent, {2} received", DateTime.Now, sent, received);
     }
 
     [RelayCommand] private Task KeepThisAsync(ConflictItem? c) => ResolveAsync(c, true);

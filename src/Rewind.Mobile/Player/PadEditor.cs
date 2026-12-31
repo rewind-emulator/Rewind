@@ -1,3 +1,4 @@
+using Rewind.Core.Services;
 using Android.Content;
 using Android.Graphics.Drawables;
 using Android.Views;
@@ -29,7 +30,7 @@ public sealed class PadEditor : LinearLayout
         SetPadding(Dp(10), Dp(8), Dp(10), Dp(8));
         Background = Rounded(Color.ParseColor(Theme.Current.Raised), 18);
 
-        var hint = new TextView(context) { Text = "Drag a button to move it. − and + resize the chosen one.", TextSize = 12, Gravity = GravityFlags.Center };
+        var hint = new TextView(context) { Text = L.T("Drag a button to move it. − and + resize the chosen one."), TextSize = 12, Gravity = GravityFlags.Center };
         hint.SetTextColor(Color.ParseColor(Theme.Current.Muted));
         AddView(hint);
         var row = new LinearLayout(context);
@@ -41,8 +42,8 @@ public sealed class PadEditor : LinearLayout
         }
         Add("−", () => _pad.Resize(-0.1f), 1);
         Add("+", () => _pad.Resize(0.1f), 1);
-        Add("Reset", () => { _pad.ResetLayout(); Name(); }, 1.3f);
-        Add("Done", Finish, 1.3f);
+        Add(L.T("Reset"), () => { _pad.ResetLayout(); Name(); }, 1.3f);
+        Add(L.T("Done"), Finish, 1.3f);
         AddView(row);
         _scope = Make("", () => { _pad.ThisGameOnly = !_pad.ThisGameOnly; Name(); });
         var under = new LayoutParams(ViewGroup.LayoutParams.MatchParent, Dp(42));
@@ -73,7 +74,7 @@ public sealed class PadEditor : LinearLayout
         _done?.Invoke();
     }
 
-    private void Name() => _scope.Text = _pad.ThisGameOnly ? "Used for: this game only" : $"Used for: every {_system} game";
+    private void Name() => _scope.Text = _pad.ThisGameOnly ? L.T("Used for: this game only") : L.F("Used for: every {0} game", _system);
 
     private Button Make(string text, Action action)
     {

@@ -1,3 +1,4 @@
+using Rewind.Core.Services;
 using Microsoft.Maui.Controls.Shapes;
 using Rewind.Core.ViewModels;
 using Rewind.Mobile.Views;
@@ -18,6 +19,7 @@ public sealed class AppShell : Shell
         SetTabBarTitleColor(this, Theme.Accent);
         SetTabBarUnselectedColor(this, Theme.Muted);
         FlyoutBehavior = FlyoutBehavior.Flyout;
+        FlowDirection = L.RightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
         FlyoutBackgroundColor = Theme.Bar;
         FlyoutWidth = 280;
         FlyoutHeader = new Label
@@ -32,10 +34,10 @@ public sealed class AppShell : Shell
         var recent = Page(2);
         var favorites = Page(3);
         // The places to play from are tabs at the bottom; the sidebar holds them as one entry, and Settings.
-        var games = new FlyoutItem { Title = "Games", FlyoutIcon = "tab_home.png" };
+        var games = new FlyoutItem { Title = L.T("Games"), FlyoutIcon = "tab_home.png" };
         void Add(string title, string icon, Func<ContentPage> page) => games.Items.Add(new Tab
         {
-            Title = title, Icon = icon + ".png",
+            Title = L.T(title), Icon = icon + ".png",
             Items = { new ShellContent { ContentTemplate = new DataTemplate(page) } },
         });
         Add("Home", "tab_home", () => new HomePage(library, recent));
@@ -46,8 +48,8 @@ public sealed class AppShell : Shell
         Items.Add(games);
         void Sidebar(string title, string icon, Func<ContentPage> page) => Items.Add(new FlyoutItem
         {
-            Title = title, FlyoutIcon = icon + ".png",
-            Items = { new ShellContent { Title = title, ContentTemplate = new DataTemplate(page) } },
+            Title = L.T(title), FlyoutIcon = icon + ".png",
+            Items = { new ShellContent { Title = L.T(title), ContentTemplate = new DataTemplate(page) } },
         });
         Sidebar("Settings", "icon_settings", () => new SettingsPage(main, library.Catalog));
         Sidebar("Game folders", "icon_folder", () => new SettingsPage(main, library.Catalog, "Library"));

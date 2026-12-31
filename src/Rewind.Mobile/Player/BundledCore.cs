@@ -16,6 +16,7 @@ public sealed class BundledCore : CoreComponent
         ("mgba", "mGBA", "MPL-2.0", new[] { "Game Boy Advance" }),
         ("melondsds", "melonDS DS", "GPL-3.0", new[] { "Nintendo DS" }),
         ("mednafen_vb", "Beetle VB", "GPL-2.0", new[] { "Virtual Boy" }),
+        ("azahar", "Azahar", "GPL-3.0", new[] { "Nintendo 3DS" }),
         ("mupen64plus_next_gles3", "Mupen64Plus-Next", "GPL-2.0", new[] { "Nintendo 64" }),
         ("dolphin", "Dolphin", "GPL-2.0+", new[] { "GameCube", "Wii" }),
         // Xbox needs OpenGL 4 or Vulkan and Xbox 360 needs Vulkan, which the engine does not offer on phones yet.
@@ -26,6 +27,7 @@ public sealed class BundledCore : CoreComponent
         ("pcsx_rearmed", "PCSX ReARMed", "GPL-2.0", new[] { "PlayStation" }),
         ("armsx2", "ARMSX2", "GPL-3.0", new[] { "PlayStation 2" }),
         ("ppsspp", "PPSSPP", "GPL-2.0+", new[] { "PSP" }),
+        ("vita3k", "Vita3K", "GPL-2.0+", new[] { "PlayStation Vita" }),
         // Sega
         ("gearsystem", "Gearsystem", "GPL-3.0", new[] { "Master System", "Game Gear", "SG-1000" }),
         ("blastem", "BlastEm", "GPL-3.0", new[] { "Genesis" }),
@@ -33,6 +35,8 @@ public sealed class BundledCore : CoreComponent
         ("yabasanshiro", "YabaSanshiro", "GPL-2.0", new[] { "Saturn" }),
         ("flycast", "Flycast", "GPL-2.0", new[] { "Dreamcast" }),
         // Atari
+        ("atari800", "Atari800", "GPL-2.0+", new[] { "Atari 800" }),
+        ("hatari", "Hatari", "GPL-2.0+", new[] { "Atari ST" }),
         ("stella", "Stella", "GPL-2.0", new[] { "Atari 2600" }),
         ("a5200", "a5200", "GPL-2.0", new[] { "Atari 5200" }),
         ("prosystem", "ProSystem", "GPL-2.0", new[] { "Atari 7800" }),

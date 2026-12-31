@@ -48,12 +48,12 @@ public partial class LibraryViewModel : ObservableObject
     private GameItem? _selectedGame;
 
     public bool CanResume => SelectedGame is not null && SaveStore.HasPlace(SelectedGame.Id);
-    public string PlayText => CanResume ? "Resume" : "Play";
+    public string PlayText => L.T(CanResume ? "Resume" : "Play");
     [RelayCommand] private void PlayFromStart() { if (SelectedGame is not null) _nav.Play(SelectedGame, fromStart: true); }
 
     public bool HasSelection => SelectedGame is not null;
     public bool IsEmpty => Games.Count == 0;
-    public string CountText => $"{Games.Count} {(Games.Count == 1 ? "game" : "games")}";
+    public string CountText => Games.Count == 1 ? L.T("1 game") : L.F("{0} games", Games.Count);
 
     partial void OnSearchTextChanged(string value) => Refresh();
     partial void OnSelectedSystemChanged(string value) => Refresh();
@@ -110,9 +110,9 @@ public partial class LibraryViewModel : ObservableObject
     private bool _asked;
 
     private List<GameItem> Picked => _catalog.Games.Where(g => g.IsPicked).ToList();
-    public string PickText => Picking ? "Cancel" : "Select";
+    public string PickText => L.T(Picking ? "Cancel" : "Select");
     public int PickedCount => _catalog.Games.Count(g => g.IsPicked);
-    public string RemoveText => _asked ? $"Press again to remove {PickedCount}" : $"Remove ({PickedCount})";
+    public string RemoveText => L.F(_asked ? "Press again to remove {0}" : "Remove ({0})", PickedCount);
 
     partial void OnPickingChanged(bool value)
     {

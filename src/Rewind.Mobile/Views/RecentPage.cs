@@ -1,3 +1,4 @@
+using Rewind.Core.Services;
 using Rewind.Core.Models;
 using Rewind.Core.ViewModels;
 
@@ -25,14 +26,14 @@ public sealed class RecentPage : ContentPage
 
     private static string When(GameItem game) => (DateTime.Now.Date - game.LastPlayed!.Value.Date).Days switch
     {
-        <= 0 => "Today", 1 => "Yesterday", < 7 => "This week", _ => "Earlier",
+        <= 0 => L.T("Today"), 1 => L.T("Yesterday"), < 7 => L.T("This week"), _ => L.T("Earlier"),
     };
 
     private void Reload()
     {
         _games.Refresh();
         _rows.Clear();
-        if (_games.Games.Count == 0) _rows.Add(new Label { Text = _games.EmptyText, TextColor = Theme.Muted, Padding = 8 });
+        if (_games.Games.Count == 0) _rows.Add(new Label { Text = L.T(_games.EmptyText), TextColor = Theme.Muted, Padding = 8 });
         foreach (var day in _games.Games.GroupBy(When))
         {
             _rows.Add(new Label { Text = day.Key, FontSize = 12, TextColor = Theme.Muted, Margin = new Thickness(0, 10, 0, 2) });

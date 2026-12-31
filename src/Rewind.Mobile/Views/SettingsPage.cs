@@ -17,25 +17,26 @@ public sealed class SettingsPage : ContentPage
     public SettingsPage(MainViewModel main, GameCatalog catalog, string? section = null)
     {
         _section = section;
-        Title = section ?? "Settings";
+        Title = L.T(section ?? "Settings");
         var s = main.Settings;
         BindingContext = s;
 
-        var rescan = new Button { Text = "Scan games again", BackgroundColor = Theme.Accent, TextColor = Colors.White, CornerRadius = 12, Command = catalog.ScanCommand };
-        var add = new Button { Text = "Add folder…", BackgroundColor = Theme.Accent, TextColor = Colors.White, CornerRadius = 12, Command = catalog.AddFolderCommand };
+        var rescan = new Button { Text = L.T("Scan games again"), BackgroundColor = Theme.Accent, TextColor = Colors.White, CornerRadius = 12, Command = catalog.ScanCommand };
+        var add = new Button { Text = L.T("Add folder…"), BackgroundColor = Theme.Accent, TextColor = Colors.White, CornerRadius = 12, Command = catalog.AddFolderCommand };
         var folders = new VerticalStackLayout { Spacing = 4 };
         void ListFolders()
         {
             folders.Clear();
             foreach (var folder in catalog.Folders)
             {
-                var remove = new Button { Text = "Remove", BackgroundColor = Theme.Button, TextColor = Theme.Text, CornerRadius = 12, Command = catalog.RemoveFolderCommand, CommandParameter = folder };
+                var remove = new Button { Text = L.T("Remove"), BackgroundColor = Theme.Button, TextColor = Theme.Text, CornerRadius = 12, Command = catalog.RemoveFolderCommand, CommandParameter = folder };
                 folders.Add(Row(System.IO.Path.GetFileName(folder.TrimEnd('/')), folder, remove));
             }
             if (catalog.Folders.Count == 0) folders.Add(Row("Games folder", "None chosen yet", null));
         }
         ListFolders();
         if (section == "Library") catalog.Changed += () => MainThread.BeginInvokeOnMainThread(ListFolders);
+
 
         var themes = new FlexLayout { Wrap = Microsoft.Maui.Layouts.FlexWrap.Wrap };
         foreach (var palette in Theme.All)
@@ -51,19 +52,27 @@ public sealed class SettingsPage : ContentPage
         }
         Group("Theme", themes);
 
+        var languages = L.Languages.Select(language =>
+        {
+            var button = Theme.MakeButton((language.Code == L.Code ? "✓ " : "") + language.Name);
+            button.Clicked += (_, _) => main.Settings.Language = language.Code;
+            return (View)button;
+        }).ToArray();
+        Group("Language", languages);
+
         var clean = new Button { BackgroundColor = Theme.Button, TextColor = Theme.Text, CornerRadius = 12 };
         void CountMissing()
         {
             var count = catalog.MissingCount;
-            clean.Text = count == 0 ? "No missing games" : $"Remove missing games ({count})";
+            clean.Text = count == 0 ? L.T("No missing games") : L.F("Remove missing games ({0})", count);
             clean.IsEnabled = count > 0;
         }
         CountMissing();
         if (section == "Library") catalog.Changed += () => MainThread.BeginInvokeOnMainThread(CountMissing);
         clean.Clicked += async (_, _) =>
         {
-            if (await DisplayAlertAsync("Remove missing games",
-                    $"{catalog.MissingCount} games have no file any more. Take them off the list? Their saves are kept.", "Remove", "Cancel"))
+            if (await DisplayAlertAsync(L.T("Remove missing games"),
+                    L.F("{0} games have no file any more. Take them off the list? Their saves are kept.", catalog.MissingCount), L.T("Remove"), L.T("Cancel")))
                 catalog.RemoveMissing();
             CountMissing();
         };
@@ -71,7 +80,7 @@ public sealed class SettingsPage : ContentPage
         var restore = new Button { BackgroundColor = Theme.Button, TextColor = Theme.Text, CornerRadius = 12 };
         void CountRemoved()
         {
-            restore.Text = $"Restore removed games ({catalog.RemovedCount})";
+            restore.Text = L.F("Restore removed games ({0})", catalog.RemovedCount);
             restore.IsVisible = catalog.RemovedCount > 0;
         }
         CountRemoved();
@@ -81,15 +90,20 @@ public sealed class SettingsPage : ContentPage
         Group("Library",
             Row("Download box art", "Asking the picture databases tells them which games you have", Toggle(nameof(AppSettings.DownloadArt))),
             folders, add, rescan, clean, restore);
+        if (section == "Library") Group("Library", new StorageChoices(catalog));
 
         var volume = new Slider { Minimum = 0, Maximum = 100, WidthRequest = 150, MinimumTrackColor = Theme.Accent, ThumbColor = Theme.Accent };
         volume.SetBinding(Slider.ValueProperty, nameof(AppSettings.Volume), BindingMode.TwoWay);
         var video = new VideoSettingsViewModel(s);
-        Group("Video and sound",
+        Group("Video",
             Row("Scaling", null, Choice(video.ScalingModes, nameof(AppSettings.Scaling))),
-            Row("Filter", null, Choice(video.Filters, nameof(AppSettings.Filter))),
+            Row("Filter", null, Choice(video.Filters, nameof(AppSettings.Filter))));
+
+        Group("Audio",
             Row("Mute", null, Toggle(nameof(AppSettings.Muted))),
-            Row("Volume", null, volume),
+            Row("Volume", null, volume));
+
+        Group("Playing",
             Row("Save where you left off", "A save state on leaving a game, taken up again the next time", Toggle(nameof(AppSettings.SaveOnExit))),
             Row("Rewind", "Hold ⏪, or turn a finger on the picture: left goes back. Up to PS1 and N64", Toggle(nameof(AppSettings.Rewind))));
 
@@ -98,7 +112,7 @@ public sealed class SettingsPage : ContentPage
             Row("Opacity", null, Range(nameof(AppSettings.TouchOpacity), 0.2, 1)),
             Row("Vibrate on press", null, Toggle(nameof(AppSettings.TouchHaptics))));
 
-        Group("About", Row("Rewind", $"Version {AppInfo.VersionString}", null),
+        Group("About", Row("Rewind", L.F("Version {0}", AppInfo.VersionString), null),
             Row("Touch buttons", "From libretro's common-overlays, licensed CC BY 4.0 (github.com/libretro/common-overlays)", null));
         if (section is null) Categories(main, catalog);
         Content = new ScrollView { Content = _groups };
@@ -115,9 +129,12 @@ public sealed class SettingsPage : ContentPage
         }
         SettingsPage Section(string name) => new(main, catalog, name);
         var folders = catalog.Folders.Count;
+        Category("Language", L.Languages.First(l => l.Code == L.Code).Name, () => Section("Language"));
         Category("Theme", Theme.Current.Name, () => Section("Theme"));
-        Category("Library", folders == 1 ? "1 folder" : $"{folders} folders", () => Section("Library"));
-        Category("Video and sound", "", () => Section("Video and sound"));
+        Category("Library", folders == 1 ? L.T("1 folder") : L.F("{0} folders", folders), () => Section("Library"));
+        Category("Video", "", () => Section("Video"));
+        Category("Audio", "", () => Section("Audio"));
+        Category("Playing", "", () => Section("Playing"));
         Category("Touch controls", "", () => Section("Touch controls"));
         Category("Console settings", "", () => new ConsolesPage(main));
         Category("About", "", () => Section("About"));
@@ -146,8 +163,8 @@ public sealed class SettingsPage : ContentPage
 
     private static Grid Row(string title, string? detail, View? control)
     {
-        var text = new VerticalStackLayout { VerticalOptions = LayoutOptions.Center, Children = { new Label { Text = title } } };
-        if (detail is not null) text.Add(new Label { Text = detail, FontSize = 12, TextColor = Theme.Muted });
+        var text = new VerticalStackLayout { VerticalOptions = LayoutOptions.Center, Children = { new Label { Text = L.T(title) } } };
+        if (detail is not null) text.Add(new Label { Text = L.T(detail), FontSize = 12, TextColor = Theme.Muted });
         var row = new Grid { ColumnDefinitions = { new(GridLength.Star), new(GridLength.Auto) }, ColumnSpacing = 12, Padding = new Thickness(0, 6) };
         row.Add(text, 0, 0);
         if (control is not null) row.Add(control, 1, 0);
