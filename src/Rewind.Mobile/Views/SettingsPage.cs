@@ -112,6 +112,8 @@ public sealed class SettingsPage : ContentPage
             Row("Opacity", null, Range(nameof(AppSettings.TouchOpacity), 0.2, 1)),
             Row("Vibrate on press", null, Toggle(nameof(AppSettings.TouchHaptics))));
 
+        if (section == "Cloud sync") Group("Cloud sync", new CloudSyncPanel(main.CloudSync));
+
         Group("About", Row("Rewind", L.F("Version {0}", AppInfo.VersionString), null),
             Row("Touch buttons", "From libretro's common-overlays, licensed CC BY 4.0 (github.com/libretro/common-overlays)", null));
         if (section is null) Categories(main, catalog);
@@ -132,6 +134,7 @@ public sealed class SettingsPage : ContentPage
         Category("Language", L.Languages.First(l => l.Code == L.Code).Name, () => Section("Language"));
         Category("Theme", Theme.Current.Name, () => Section("Theme"));
         Category("Library", folders == 1 ? L.T("1 folder") : L.F("{0} folders", folders), () => Section("Library"));
+        Category("Cloud sync", main.CloudSync.IsOn ? main.CloudSync.ProviderName : "", () => Section("Cloud sync"));
         Category("Video", "", () => Section("Video"));
         Category("Audio", "", () => Section("Audio"));
         Category("Playing", "", () => Section("Playing"));

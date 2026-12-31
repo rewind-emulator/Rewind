@@ -26,6 +26,7 @@ public sealed class HomePage : ContentPage
         (_all, _recent) = (all, recent);
         Title = "Rewind";
         ToolbarItems.Add(new ToolbarItem { Text = L.T("Scan"), Command = all.Catalog.ScanCommand });
+        if (all.CloudSync is { IsAvailable: true } cloud) Shell.SetTitleView(this, SyncTitle(cloud));
         var status = new Label { FontSize = 12, TextColor = Theme.Muted, Margin = new Thickness(6, 0) };
         status.SetBinding(Label.TextProperty, new Binding(nameof(GameCatalog.StatusText), source: all.Catalog));
         _list = new CollectionView
@@ -50,6 +51,46 @@ public sealed class HomePage : ContentPage
         // Coming back from a game does not make the page "appear" again.
         Player.GameLauncher.Closed += Reload;
         all.Catalog.Changed += () => MainThread.BeginInvokeOnMainThread(Reload);
+    }
+
+    // The title row with the sync button at its end, beside "Scan". The button turns while there is work.
+    private View SyncTitle(CloudSyncViewModel cloud)
+    {
+        var icon = new Microsoft.Maui.Controls.Shapes.Path
+        {
+            Data = (Microsoft.Maui.Controls.Shapes.Geometry)new Microsoft.Maui.Controls.Shapes.PathGeometryConverter().ConvertFromInvariantString(
+                "M12,4 V1 L8,5 L12,9 V6 A6,6 0 0 1 18,12 C18,13 17.75,13.97 17.3,14.8 L18.76,16.26 C19.54,15.03 20,13.57 20,12 A8,8 0 0 0 12,4 Z M12,18 A6,6 0 0 1 6,12 C6,11 6.25,10.03 6.7,9.2 L5.24,7.74 C4.46,8.97 4,10.43 4,12 A8,8 0 0 0 12,20 V23 L16,19 L12,15 Z")!,
+            Fill = Theme.Text, WidthRequest = 24, HeightRequest = 24, Aspect = Stretch.None, // drawn in its own 24 x 24, so it turns about its middle
+            HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center, InputTransparent = true,
+        };
+        var button = new Grid { WidthRequest = 48, HeightRequest = 48, BackgroundColor = Colors.Transparent, Children = { icon } };
+        var tap = new TapGestureRecognizer();
+        tap.Tapped += async (_, _) =>
+        {
+            if (cloud.IsBusy) return;
+            await cloud.QuickSyncCommand.ExecuteAsync(null);
+            var words = cloud.HasConflicts ? cloud.ConflictText : cloud.StatusText;
+            Android.Widget.Toast.MakeText(Android.App.Application.Context, words, Android.Widget.ToastLength.Long)!.Show();
+        };
+        button.GestureRecognizers.Add(tap);
+
+        void Turn()
+        {
+            if (!cloud.IsBusy) { icon.AbortAnimation("spin"); icon.Rotation = 0; }
+            else if (!icon.AnimationIsRunning("spin"))
+                new Animation(angle => icon.Rotation = angle, 0, 360).Commit(icon, "spin", length: 900, repeat: () => true);
+        }
+        void Changed(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(CloudSyncViewModel.IsBusy)) MainThread.BeginInvokeOnMainThread(Turn);
+        }
+        button.Loaded += (_, _) => { cloud.PropertyChanged += Changed; Turn(); };
+        button.Unloaded += (_, _) => cloud.PropertyChanged -= Changed;
+
+        var row = new Grid { ColumnDefinitions = { new(GridLength.Star), new(GridLength.Auto) } };
+        row.Add(new Label { Text = "Rewind", FontSize = 20, FontAttributes = FontAttributes.Bold, TextColor = Theme.Text, VerticalOptions = LayoutOptions.Center }, 0, 0);
+        row.Add(button, 1, 0);
+        return row;
     }
 
     private Task Open(GameItem game)

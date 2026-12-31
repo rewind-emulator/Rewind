@@ -383,5 +383,13 @@
  "Not found": "Не найдено",
  "Your saves are being moved. Try again in a moment.": "Сохранения переносятся. Повторите чуть позже.",
  "Moving your saves… Keep Rewind open.": "Перенос сохранений… Не закрывайте Rewind.",
- "Copied earlier; not in your folders now": "Скопировано ранее; сейчас в ваших папках нет"
+ "Copied earlier; not in your folders now": "Скопировано ранее; сейчас в ваших папках нет",
+ "Signing in…": "Вход…",
+ "{0} of {1} games checked": "Проверено игр: {0} из {1}",
+ "Only on this device": "Только на этом устройстве",
+ "In the cloud": "В облаке",
+ "Waiting to be sent": "Ожидает отправки",
+ "No saves on this device yet": "На этом устройстве пока нет сохранений",
+ "{0} in the cloud · {1} waiting": "В облаке: {0} · ожидают: {1}",
+ "Sync this game": "Синхронизировать эту игру"
 }

@@ -383,5 +383,13 @@
  "Not found": "未找到",
  "Your saves are being moved. Try again in a moment.": "正在移动存档，请稍后再试。",
  "Moving your saves… Keep Rewind open.": "正在移动存档…请勿关闭 Rewind。",
- "Copied earlier; not in your folders now": "此前已复制；当前文件夹中没有"
+ "Copied earlier; not in your folders now": "此前已复制；当前文件夹中没有",
+ "Signing in…": "正在登录…",
+ "{0} of {1} games checked": "已检查 {0}/{1} 个游戏",
+ "Only on this device": "仅在本机",
+ "In the cloud": "已在云端",
+ "Waiting to be sent": "等待上传",
+ "No saves on this device yet": "本机还没有存档",
+ "{0} in the cloud · {1} waiting": "云端 {0} · 等待 {1}",
+ "Sync this game": "同步此游戏"
 }

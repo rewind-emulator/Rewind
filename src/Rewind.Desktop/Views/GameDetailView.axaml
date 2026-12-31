@@ -44,17 +44,35 @@
             </StackPanel>
 
             <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,6,0,0">
-              <Button Classes="accent" Padding="34,14" FontSize="16" Command="{Binding PlayCommand}">
+              <Button Classes="accent" Padding="34,14" FontSize="16" Command="{Binding PlayCommand}" IsEnabled="{Binding !Sync.IsBusy}">
                 <StackPanel Orientation="Horizontal" Spacing="8">
                   <TextBlock Text="▶" VerticalAlignment="Center" />
                   <TextBlock Text="{Binding PlayText}" VerticalAlignment="Center" />
                 </StackPanel>
               </Button>
               <Button Classes="ghost" Padding="18,14" Content="{Binding Game.FavoriteText}" Command="{Binding ToggleFavoriteCommand}" />
-              <Button Classes="ghost" Padding="18,14" Content="{r:T 'Start from beginning'}" IsVisible="{Binding CanResume}" Command="{Binding PlayFromStartCommand}" />
+              <Button Classes="ghost" Padding="18,14" Content="{r:T 'Start from beginning'}" IsVisible="{Binding CanResume}" IsEnabled="{Binding !Sync.IsBusy}" Command="{Binding PlayFromStartCommand}" />
               <Button Classes="ghost" Padding="18,14" Content="{r:T 'Game settings'}" Click="OnSettings" />
               <Button Classes="ghost" Padding="18,14" Content="{r:T 'Remove from the list'}" ToolTip.Tip="{r:T 'The file is gone; saves are kept'}" IsVisible="{Binding Game.IsMissing}" Command="{Binding RemoveFromListCommand}" />
             </StackPanel>
+
+            <!-- Sync -->
+            <Border Classes="card" Padding="22" IsVisible="{Binding Sync.IsAvailable}">
+              <StackPanel Spacing="10">
+                <Button Classes="ghost" Content="{Binding Sync.ButtonText}" Command="{Binding Sync.SyncCommand}" IsEnabled="{Binding Sync.IsIdle}" />
+                <ProgressBar IsIndeterminate="True" IsVisible="{Binding Sync.IsBusy}" />
+                <TextBlock Text="{Binding Sync.Status}" Classes="muted small" TextWrapping="Wrap" IsVisible="{Binding Sync.Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                <StackPanel Spacing="8" IsVisible="{Binding Sync.Conflict, Converter={x:Static ObjectConverters.IsNotNull}}">
+                  <TextBlock Text="{Binding Sync.Conflict.LocalInfo, Converter={x:Static app:TranslateConverter.Instance}, ConverterParameter='This device: {0}'}" />
+                  <TextBlock Text="{Binding Sync.Conflict.CloudInfo, Converter={x:Static app:TranslateConverter.Instance}, ConverterParameter='Cloud: {0}'}" />
+                  <TextBlock Text="{r:T 'The one you do not keep is backed up.'}" Classes="muted small" />
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Classes="ghost" Content="{r:T 'Keep this device'}" Command="{Binding Sync.KeepDeviceCommand}" />
+                    <Button Classes="ghost" Content="{r:T 'Keep cloud'}" Command="{Binding Sync.KeepCloudCommand}" />
+                  </StackPanel>
+                </StackPanel>
+              </StackPanel>
+            </Border>
 
             <!-- Play time -->
             <Border Classes="card" Padding="22" Margin="0,10,0,0">

@@ -5,6 +5,14 @@
              x:Class="Rewind.Desktop.Views.LibraryView"
              Classes="arrive">
   <UserControl.Styles>
+    <Style Selector="Viewbox.sync.spin">
+      <Style.Animations>
+        <Animation Duration="0:0:1" IterationCount="INFINITE">
+          <KeyFrame Cue="0%"><Setter Property="RotateTransform.Angle" Value="0" /></KeyFrame>
+          <KeyFrame Cue="100%"><Setter Property="RotateTransform.Angle" Value="360" /></KeyFrame>
+        </Animation>
+      </Style.Animations>
+    </Style>
     <Style Selector="Grid.art.missing">
       <Setter Property="Opacity" Value="0.3" />
     </Style>
@@ -20,7 +28,7 @@
           <TextBlock Text="{Binding Catalog.StatusText}" Classes="muted small" VerticalAlignment="Bottom" Margin="8,0,0,5"
                      MaxWidth="420" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Catalog.StatusText}" />
         </StackPanel>
-        <Grid ColumnDefinitions="*,190,Auto,Auto" ColumnSpacing="10">
+        <Grid ColumnDefinitions="*,190,Auto,Auto,Auto" ColumnSpacing="10">
           <TextBox Text="{Binding SearchText}" Watermark="{r:T 'Search games'}" Padding="14,11" />
           <ComboBox Grid.Column="1" ItemsSource="{Binding Systems}" SelectedItem="{Binding SelectedSystem}"
                     HorizontalAlignment="Stretch" Padding="14,11">
@@ -30,7 +38,18 @@
                   IsVisible="{Binding !HasNoFolders}" Command="{Binding Catalog.AddFolderCommand}" />
           <Button Grid.Column="3" Classes="ghost" Content="{r:T 'Rescan'}" Padding="16,11"
                   IsVisible="{Binding !HasNoFolders}" Command="{Binding Catalog.ScanCommand}" />
+          <Button Grid.Column="4" Classes="ghost" Padding="14,11" VerticalAlignment="Stretch" VerticalContentAlignment="Center"
+                  IsVisible="{Binding CloudSync.IsAvailable}" Command="{Binding CloudSync.QuickSyncCommand}" ToolTip.Tip="{Binding CloudSync.StatusText}">
+            <Viewbox Classes="sync" Classes.spin="{Binding CloudSync.IsBusy}" Width="18" Height="18">
+              <Canvas Width="24" Height="24">
+                <Path Fill="{Binding $parent[Button].Foreground}"
+                      Data="M12,4 V1 L8,5 L12,9 V6 A6,6 0 0 1 18,12 C18,13 17.75,13.97 17.3,14.8 L18.76,16.26 C19.54,15.03 20,13.57 20,12 A8,8 0 0 0 12,4 Z M12,18 A6,6 0 0 1 6,12 C6,11 6.25,10.03 6.7,9.2 L5.24,7.74 C4.46,8.97 4,10.43 4,12 A8,8 0 0 0 12,20 V23 L16,19 L12,15 Z" />
+              </Canvas>
+            </Viewbox>
+          </Button>
         </Grid>
+        <TextBlock Text="{Binding CloudSync.StatusText}" Classes="muted small" HorizontalAlignment="Right" Margin="0,-12,0,-6"
+                   IsVisible="{Binding CloudSync.IsOn}" />
         <!-- Only while choosing several games: started by holding one, Ctrl or Shift with a click, or the right-click menu. -->
         <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding Picking}">
           <Button Classes="ghost" Content="{r:T 'Cancel  (Esc)'}" Padding="14,7" Command="{Binding TogglePickingCommand}" />
@@ -117,6 +136,7 @@
         </StackPanel>
 
         <Button Classes="accent" HorizontalAlignment="Stretch" Margin="0,6,0,0" Padding="18,13" FontSize="15"
+                IsEnabled="{Binding !$parent[UserControl].DataContext.SelectedSync.IsBusy, FallbackValue=True}"
                 Command="{Binding $parent[UserControl].DataContext.PlayCommand}">
           <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
             <TextBlock Text="▶" VerticalAlignment="Center" />
@@ -125,7 +145,20 @@
         </Button>
         <Button Classes="ghost" Content="{r:T 'Start from beginning'}" HorizontalAlignment="Stretch"
                 IsVisible="{Binding $parent[UserControl].DataContext.CanResume}"
+                IsEnabled="{Binding !$parent[UserControl].DataContext.SelectedSync.IsBusy, FallbackValue=True}"
                 Command="{Binding $parent[UserControl].DataContext.PlayFromStartCommand}" />
+        <StackPanel Spacing="8" IsVisible="{Binding $parent[UserControl].DataContext.SelectedSync.IsAvailable, FallbackValue=False}">
+          <Button Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="{Binding $parent[UserControl].DataContext.SelectedSync.ButtonText}"
+                  Command="{Binding $parent[UserControl].DataContext.SelectedSync.SyncCommand}" IsEnabled="{Binding $parent[UserControl].DataContext.SelectedSync.IsIdle}" />
+          <ProgressBar IsIndeterminate="True" MinWidth="0" IsVisible="{Binding $parent[UserControl].DataContext.SelectedSync.IsBusy, FallbackValue=False}" />
+          <TextBlock Text="{Binding $parent[UserControl].DataContext.SelectedSync.Status}" Classes="muted small" TextWrapping="Wrap" />
+          <StackPanel Spacing="6" IsVisible="{Binding $parent[UserControl].DataContext.SelectedSync.Conflict, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}">
+            <TextBlock Text="{Binding $parent[UserControl].DataContext.SelectedSync.Conflict.LocalInfo, Converter={x:Static app:TranslateConverter.Instance}, ConverterParameter='This device: {0}'}" Classes="small" TextWrapping="Wrap" />
+            <TextBlock Text="{Binding $parent[UserControl].DataContext.SelectedSync.Conflict.CloudInfo, Converter={x:Static app:TranslateConverter.Instance}, ConverterParameter='Cloud: {0}'}" Classes="small" TextWrapping="Wrap" />
+            <Button Classes="ghost" HorizontalAlignment="Stretch" Content="{r:T 'Keep this device'}" Command="{Binding $parent[UserControl].DataContext.SelectedSync.KeepDeviceCommand}" />
+            <Button Classes="ghost" HorizontalAlignment="Stretch" Content="{r:T 'Keep cloud'}" Command="{Binding $parent[UserControl].DataContext.SelectedSync.KeepCloudCommand}" />
+          </StackPanel>
+        </StackPanel>
         <Button Classes="ghost" Content="{Binding FavoriteText}" HorizontalAlignment="Stretch"
                 Command="{Binding $parent[UserControl].DataContext.ToggleFavoriteCommand}" />
         <Button Classes="ghost" Content="{r:T 'Details'}" HorizontalAlignment="Stretch"

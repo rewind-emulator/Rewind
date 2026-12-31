@@ -272,7 +272,7 @@
  "The file is gone; saves are kept": "O arquivo sumiu; os saves ficam",
  "PLAY TIME": "TEMPO DE JOGO",
  "LAST PLAYED": "ÚLTIMA VEZ",
- "SAVES": "SAVES",
+ "SAVES": "SALVAMENTOS",
  "NAME": "NOME",
  "PICTURES": "IMAGENS",
  "Choose cover…": "Escolher capa…",
@@ -383,5 +383,13 @@
  "Not found": "Não encontrado",
  "Your saves are being moved. Try again in a moment.": "Seus saves estão sendo movidos. Tente de novo em instantes.",
  "Moving your saves… Keep Rewind open.": "Movendo seus saves… Mantenha o Rewind aberto.",
- "Copied earlier; not in your folders now": "Copiado antes; não está nas suas pastas agora"
+ "Copied earlier; not in your folders now": "Copiado antes; não está nas suas pastas agora",
+ "Signing in…": "Entrando…",
+ "{0} of {1} games checked": "{0} de {1} jogos verificados",
+ "Only on this device": "Só neste aparelho",
+ "In the cloud": "Na nuvem",
+ "Waiting to be sent": "Aguardando envio",
+ "No saves on this device yet": "Ainda não há salvamentos neste aparelho",
+ "{0} in the cloud · {1} waiting": "{0} na nuvem · {1} aguardando",
+ "Sync this game": "Sincronizar este jogo"
 }

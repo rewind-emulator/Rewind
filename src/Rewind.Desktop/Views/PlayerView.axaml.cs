@@ -71,7 +71,7 @@ public partial class PlayerView : UserControl
     private readonly DispatcherTimer _idle = new() { Interval = TimeSpan.FromSeconds(5) };
 
     // Out of the way while playing; always there when no game is running, so the user can get back.
-    private void UpdateBar() => Bar.IsVisible = _mouseAtBottom || _vm?.Runner is null || _vm.Conflict is not null;
+    private void UpdateBar() => Bar.IsVisible = _mouseAtBottom || _vm?.Runner is null;
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
@@ -236,7 +236,7 @@ public partial class PlayerView : UserControl
     {
         if (e.PropertyName == nameof(PlayerViewModel.EmbeddedProcessId)) AttachEmulator();
         if (e.PropertyName == nameof(PlayerViewModel.Runner)) StartRunner();
-        if (e.PropertyName is nameof(PlayerViewModel.Runner) or nameof(PlayerViewModel.Conflict) or nameof(PlayerViewModel.IsPaused)) UpdateBar();
+        if (e.PropertyName is nameof(PlayerViewModel.Runner) or nameof(PlayerViewModel.IsPaused)) UpdateBar();
         // Paused: start on "Resume" so the D-pad is not spent only on focusing.
         if (e.PropertyName == nameof(PlayerViewModel.ShowPauseMenu))
         {

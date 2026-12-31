@@ -85,8 +85,6 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
     /// <summary>The newest picture of the game, kept for a view that replaces the current one.</summary>
     public PixelFrame? LastFrame { get; set; }
 
-    /// <summary>Set while the user has to choose between two saves before playing.</summary>
-    [ObservableProperty] private ConflictItem? _conflict;
 
     [ObservableProperty, NotifyPropertyChangedFor(nameof(PauseText)), NotifyPropertyChangedFor(nameof(ShowPauseMenu))]
     private bool _isPaused;
@@ -178,51 +176,17 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
             ScreenMessage = L.F("The Xbox core needs these files: {0}. Put them in a folder named BIOS next to your games and scan again, or choose another way to run Xbox games in Settings > Video.", missing);
             return;
         }
-        if (_sync is { IsOn: true }) _ = SyncThenRunAsync(core);
+        // Saves are synced only when asked, from the game's own page; a sync under way is finished first.
+        _sync?.Playing(Game);
+        if (_sync?.BusyWith(Game.Id) is { } running) _ = RunAfterAsync(core, running);
         else Run(core);
     }
 
-    private CoreComponent? _core;
-
-    private async Task SyncThenRunAsync(CoreComponent core)
+    private async Task RunAfterAsync(CoreComponent core, Task running)
     {
-        _core = core;
         ScreenMessage = L.T("Syncing saves…");
-        Continue(await _sync!.BeforePlayAsync(Game));
-    }
-
-    private void Continue(SyncReport report)
-    {
-        if (_closed || _core is null) return;
-        if (report.Result is { Outcome: SyncOutcome.Conflict } result)
-        {
-            Conflict = ConflictItem.From(Game, result);
-            ScreenMessage = L.T("This device and the cloud both have new saves for this game.");
-            return;
-        }
-        Conflict = null;
-        Run(_core);
-        if (report.Error is not null) StatusMessage = L.F("Sync failed, playing with this device's saves. {0}", report.Error);
-    }
-
-    [RelayCommand] private async Task KeepDeviceAsync() => await ResolveAsync(true);
-    [RelayCommand] private async Task KeepCloudAsync() => await ResolveAsync(false);
-
-    private async Task ResolveAsync(bool keepThisDevice)
-    {
-        if (Conflict is null) return;
-        Conflict = null;
-        ScreenMessage = L.T("Syncing saves…");
-        Continue(await _sync!.ResolveAsync(Game, keepThisDevice));
-    }
-
-    // Nothing is overwritten: the choice comes up again after the game.
-    [RelayCommand]
-    private void PlayWithoutSync()
-    {
-        if (Conflict is null || _core is null) return;
-        Conflict = null;
-        Run(_core);
+        await running;
+        if (!_closed) Run(core);
     }
 
     private void Run(CoreComponent component)
@@ -320,7 +284,8 @@ public partial class PlayerViewModel : ObservableObject, IDisposable
         if (_closed) return;
         _closed = true;
         Runner?.Dispose();
-        if (_sync is { IsOn: true } && _core is not null)
+        if (_sync is { IsOn: true } && _playing is not null)
             _ = _sync.AfterPlayAsync(Game, Runner?.Stopped ?? Task.CompletedTask);
+        else _sync?.Playing(null);
     }
 }

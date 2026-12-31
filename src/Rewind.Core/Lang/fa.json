@@ -383,5 +383,13 @@
  "Not found": "پیدا نشد",
  "Your saves are being moved. Try again in a moment.": "سیوها در حال انتقال‌اند. کمی بعد دوباره امتحان کنید.",
  "Moving your saves… Keep Rewind open.": "در حال انتقال سیوها… برنامه را نبندید.",
- "Copied earlier; not in your folders now": "قبلاً کپی شده؛ الان در پوشه‌های شما نیست"
+ "Copied earlier; not in your folders now": "قبلاً کپی شده؛ الان در پوشه‌های شما نیست",
+ "Signing in…": "در حال ورود…",
+ "{0} of {1} games checked": "{0} از {1} بازی بررسی شد",
+ "Only on this device": "فقط روی این دستگاه",
+ "In the cloud": "در ابر",
+ "Waiting to be sent": "در انتظار ارسال",
+ "No saves on this device yet": "هنوز سیوی روی این دستگاه نیست",
+ "{0} in the cloud · {1} waiting": "{0} در ابر · {1} در انتظار",
+ "Sync this game": "همگام‌سازی این بازی"
 }

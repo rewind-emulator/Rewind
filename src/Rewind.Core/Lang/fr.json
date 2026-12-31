@@ -383,5 +383,13 @@
  "Not found": "Introuvable",
  "Your saves are being moved. Try again in a moment.": "Vos sauvegardes sont en cours de déplacement. Réessayez dans un instant.",
  "Moving your saves… Keep Rewind open.": "Déplacement des sauvegardes… Laissez Rewind ouvert.",
- "Copied earlier; not in your folders now": "Copié auparavant ; absent de vos dossiers"
+ "Copied earlier; not in your folders now": "Copié auparavant ; absent de vos dossiers",
+ "Signing in…": "Connexion…",
+ "{0} of {1} games checked": "{0} jeux sur {1} vérifiés",
+ "Only on this device": "Uniquement sur cet appareil",
+ "In the cloud": "Dans le cloud",
+ "Waiting to be sent": "En attente d’envoi",
+ "No saves on this device yet": "Aucune sauvegarde sur cet appareil",
+ "{0} in the cloud · {1} waiting": "{0} dans le cloud · {1} en attente",
+ "Sync this game": "Synchroniser ce jeu"
 }

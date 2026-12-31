@@ -23,6 +23,12 @@ public sealed class GameSheet : Grid
     private readonly Button _details = Theme.MakeButton("Details");
     private readonly Button _remove = Theme.MakeButton("Remove from the list (file and saves are kept)");
     private readonly Label _message = new() { FontSize = 12, TextColor = Color.FromArgb("#FFB454") };
+    private readonly Button _syncButton = Theme.MakeButton("Sync this game");
+    private readonly ActivityIndicator _spinner = new() { Color = Theme.Accent, HeightRequest = 24 };
+    private readonly Label _syncStatus = new() { FontSize = 12, TextColor = Theme.Muted };
+    private readonly Button _keepDevice = Theme.MakeButton("Keep this device");
+    private readonly Button _keepCloud = Theme.MakeButton("Keep cloud");
+    private Rewind.Core.ViewModels.GameSync? _sync;
     private GameItem? _game;
     private Action? _closed;
     private bool _changed; // only then is the page behind filled again
@@ -41,7 +47,7 @@ public sealed class GameSheet : Grid
                 Spacing = 10,
                 Children =
                 {
-                    Header(), _message, _starts, _remove, Actions(),
+                    Header(), _message, _starts, SyncRows(), _remove, Actions(),
                 },
             },
         };
@@ -72,6 +78,9 @@ public sealed class GameSheet : Grid
             }
         };
         _panel.GestureRecognizers.Add(pull);
+        _syncButton.Clicked += (_, _) => _sync?.SyncCommand.Execute(null);
+        _keepDevice.Clicked += (_, _) => _sync?.KeepDeviceCommand.Execute(null);
+        _keepCloud.Clicked += (_, _) => _sync?.KeepCloudCommand.Execute(null);
         _play.Clicked += async (_, _) => await PlayAsync(_play, _game is not null && Widgets.CanResume(_game));
         _restart.Clicked += async (_, _) => await PlayAsync(_restart, false);
         _details.Clicked += async (_, _) =>
@@ -123,6 +132,23 @@ public sealed class GameSheet : Grid
         return header;
     }
 
+    private View SyncRows() => new VerticalStackLayout { Spacing = 8, Children = { _syncButton, _spinner, _syncStatus, _keepDevice, _keepCloud } };
+
+    private void ShowSync()
+    {
+        var on = _sync is { IsAvailable: true } && !_game!.IsMissing;
+        _syncButton.IsVisible = on;
+        _syncButton.Text = _sync?.ButtonText ?? "";
+        var busy = _sync?.IsBusy == true;
+        _syncButton.IsEnabled = _play.IsEnabled = _restart.IsEnabled = !busy;
+        _spinner.IsVisible = _spinner.IsRunning = on && busy;
+        var conflict = _sync?.Conflict;
+        _syncStatus.Text = conflict is null ? _sync?.Status
+            : $"{_sync!.Status}\n{L.T("This device")}: {conflict.LocalInfo}\n{L.T("Cloud")}: {conflict.CloudInfo}\n{L.T("The one you do not keep is backed up.")}";
+        _syncStatus.IsVisible = on && !string.IsNullOrEmpty(_syncStatus.Text);
+        _keepDevice.IsVisible = _keepCloud.IsVisible = on && conflict is not null;
+    }
+
     private View Actions()
     {
         var row = new Grid { ColumnDefinitions = { new(GridLength.Star), new(GridLength.Star) }, ColumnSpacing = 8 };
@@ -159,6 +185,7 @@ public sealed class GameSheet : Grid
         _restart.IsVisible = resume;
         Widgets.Art(_art, _game, 36);
         _message.IsVisible = !string.IsNullOrEmpty(_message.Text);
+        ShowSync();
         Arrange();
     }
 
@@ -168,6 +195,8 @@ public sealed class GameSheet : Grid
         _closed = closed;
         _changed = false;
         _message.Text = "";
+        _sync = Player.GameLauncher.Main?.SyncFor(game);
+        if (_sync is { } sync) sync.PropertyChanged += (_, _) => { if (_sync == sync) Show(); };
         Show();
         IsVisible = true;
         _panel.TranslationY = 420;

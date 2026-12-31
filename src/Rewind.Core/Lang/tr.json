@@ -383,5 +383,13 @@
  "Not found": "Bulunamadı",
  "Your saves are being moved. Try again in a moment.": "Kayıtlarınız taşınıyor. Birazdan yeniden deneyin.",
  "Moving your saves… Keep Rewind open.": "Kayıtlar taşınıyor… Rewind'i kapatmayın.",
- "Copied earlier; not in your folders now": "Daha önce kopyalandı; şu an klasörlerinizde yok"
+ "Copied earlier; not in your folders now": "Daha önce kopyalandı; şu an klasörlerinizde yok",
+ "Signing in…": "Giriş yapılıyor…",
+ "{0} of {1} games checked": "{1} oyundan {0} tanesi denetlendi",
+ "Only on this device": "Yalnızca bu cihazda",
+ "In the cloud": "Bulutta",
+ "Waiting to be sent": "Gönderilmeyi bekliyor",
+ "No saves on this device yet": "Bu cihazda henüz kayıt yok",
+ "{0} in the cloud · {1} waiting": "{0} bulutta · {1} bekliyor",
+ "Sync this game": "Bu oyunu eşitle"
 }

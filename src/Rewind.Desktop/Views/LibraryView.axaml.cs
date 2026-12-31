@@ -84,6 +84,7 @@ public partial class LibraryView : UserControl
             menu.Items.Add(item);
         }
         if (!game.IsMissing) Add(model.PlayText, () => model.PlayCommand.Execute(null));
+        if (model.SelectedSync is { IsAvailable: true, IsIdle: true } sync) Add(sync.ButtonText, () => sync.SyncCommand.Execute(null));
         Add(L.T("Details"), () => model.ShowDetailsCommand.Execute(null));
         Add(game.FavoriteText, () => model.ToggleFavoriteCommand.Execute(null));
         menu.Items.Add(new Separator());

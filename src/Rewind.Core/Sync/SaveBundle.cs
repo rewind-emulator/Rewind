@@ -22,12 +22,22 @@ internal sealed record SaveBundle(IReadOnlyList<(string Name, byte[] Data, DateT
         }
     }
 
-    public static SaveBundle Read(string folder)
+    /// <summary>
+    /// What stays on its device: writes in progress, versions set aside by a move of the saves folder, and files
+    /// PPSSPP makes itself (its copy of the console's own memory, and shaders built for this graphics chip).
+    /// </summary>
+    public static bool Stays(string name)
+        => new[] { ".tmp", ".part", ".older" }.Any(end => name.EndsWith(end, StringComparison.OrdinalIgnoreCase))
+           || name.StartsWith("core/PSP/NAND/", StringComparison.OrdinalIgnoreCase)
+           || name.StartsWith("core/PSP/SYSTEM/CACHE/", StringComparison.OrdinalIgnoreCase);
+
+    /// <param name="everything">Also what stays: to check an archive from before these were left out.</param>
+    public static SaveBundle Read(string folder, bool everything = false)
     {
         if (!Directory.Exists(folder)) return new(Array.Empty<(string, byte[], DateTime)>());
         return new(Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
-            .Where(path => !path.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase)) // a write in progress
             .Select(path => (Name: Path.GetRelativePath(folder, path).Replace('\\', '/'), Path: path))
+            .Where(f => everything || !Stays(f.Name))
             .OrderBy(f => f.Name, StringComparer.Ordinal)
             .Select(f => (f.Name, File.ReadAllBytes(f.Path), File.GetLastWriteTimeUtc(f.Path)))
             .ToList());

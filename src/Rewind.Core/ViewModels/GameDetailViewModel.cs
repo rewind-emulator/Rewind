@@ -23,6 +23,17 @@ public partial class GameDetailViewModel : ObservableObject
     }
 
     public GameItem Game { get; }
+    private readonly GameSync? _gameSync;
+    public GameSync? Sync
+    {
+        get => _gameSync;
+        // A sync may have brought a place to resume from.
+        init
+        {
+            _gameSync = value;
+            if (value is not null) value.PropertyChanged += (_, _) => { OnPropertyChanged(nameof(CanResume)); OnPropertyChanged(nameof(PlayText)); };
+        }
+    }
     /// <summary>The core that plays this game's console; empty when none does.</summary>
     public string CoreKey { get; init; } = "";
     public bool CanChooseCover => _art is not null && _imagePicker is not null;

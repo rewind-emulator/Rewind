@@ -3,12 +3,14 @@ using Rewind.Core.Services;
 
 namespace Rewind.Core.Sync;
 
+/// <summary>A game's save on this device, and whether the cloud has had it in this state.</summary>
+public sealed record LocalSave(GameItem Game, bool Sent, DateTimeOffset Modified, long Size);
+
 /// <param name="Result">Null when it failed.</param>
 public sealed record SyncReport(GameItem Game, SyncResult? Result, string? Error);
 
 /// <summary>
-/// The app's side of save sync. Requests run one after another, so the download before a game always waits
-/// for the upload after the previous one, and a game that is running is left alone.
+/// The app's side of save sync. Requests run one after another, and a game that is running is left alone.
 /// </summary>
 public sealed class SyncService
 {
@@ -18,6 +20,7 @@ public sealed class SyncService
     private readonly object _lock = new();
     private Task _queue = Task.CompletedTask;
     private string? _playing;
+    private readonly Dictionary<string, Task> _running = new();
 
     public SyncService(Func<ICloudStore?> cloud, string? root = null, string? device = null)
     {
@@ -34,11 +37,39 @@ public sealed class SyncService
     /// <summary>Raised on a background thread after each game.</summary>
     public event Action<SyncReport>? Finished;
 
-    public Task<SyncReport> BeforePlayAsync(GameItem game)
+    /// <summary>Raised while every game is synced: how many are done, and of how many.</summary>
+    public event Action<int, int, string>? Progress;
+
+    /// <summary>The games that have a save here. Reads the saves, so not for the screen's thread.</summary>
+    public IReadOnlyList<LocalSave> LocalSaves(IEnumerable<GameItem> games)
     {
-        _playing = game.Id;
-        return Enqueue(game, sync => sync.SyncAsync(game.Id));
+        var found = new List<LocalSave>();
+        foreach (var game in games.Where(g => g.Id.Length > 0).DistinctBy(g => g.Id).ToList())
+        {
+            try
+            {
+                var bundle = SaveBundle.Read(SaveStore.FolderFor(SaveStore.SavesUnder(_root), game.Id));
+                if (bundle.IsEmpty) continue;
+                var memory = Path.Combine(_root, "sync");
+                var sent = Directory.Exists(memory) && Directory.GetFiles(memory, game.Id + "*.hash").Any(f => File.ReadAllText(f) == bundle.Hash);
+                found.Add(new(game, sent, bundle.Modified, bundle.Files.Sum(f => (long)f.Data.Length)));
+            }
+            catch (IOException) { } // being written this moment
+            catch (UnauthorizedAccessException) { }
+        }
+        return found;
     }
+
+    /// <summary>The game is being played: syncing every game passes it by.</summary>
+    public void Playing(GameItem? game) => _playing = game?.Id;
+
+    /// <summary>The sync of this game that is under way or waiting its turn; null when there is none.</summary>
+    public Task<SyncReport>? BusyWith(string gameId)
+    {
+        lock (_lock) return _running.GetValueOrDefault(gameId) is Task<SyncReport> { IsCompleted: false } task ? task : null;
+    }
+
+    public Task<SyncReport> SyncGameAsync(GameItem game) => Enqueue(game, sync => sync.SyncAsync(game.Id));
 
     /// <param name="stopped">Completes when the emulator has written its last save.</param>
     public Task<SyncReport> AfterPlayAsync(GameItem game, Task stopped)
@@ -60,9 +91,20 @@ public sealed class SyncService
     public async Task<IReadOnlyList<SyncReport>> SyncAllAsync(IEnumerable<GameItem> games)
     {
         var reports = new List<SyncReport>();
-        foreach (var game in games.Where(g => g.Id.Length > 0).DistinctBy(g => g.Id).ToList())
+        var list = games.Where(g => g.Id.Length > 0).DistinctBy(g => g.Id).ToList();
+        IReadOnlyDictionary<string, CloudSave>? held = null;
+        try { if (_cloud() is { } cloud) held = await cloud.FindAllAsync(); }
+        catch (Exception) { } // each game then asks for itself, and reports what went wrong
+        for (var i = 0; i < list.Count; i++)
+        {
+            var game = list[i];
+            Progress?.Invoke(i, list.Count, game.Title);
             if (game.Id != _playing)
-                reports.Add(await Enqueue(game, sync => sync.SyncAsync(game.Id)));
+                reports.Add(await Enqueue(game, async sync =>
+                    (held is null ? null : sync.Settled(game.Id, held.GetValueOrDefault(GameKey.CloudId(game.Id, GameKey.Of(game), held))))
+                    ?? await sync.SyncAsync(game.Id), held));
+        }
+        Progress?.Invoke(list.Count, list.Count, "");
         return reports;
     }
 
@@ -77,7 +119,8 @@ public sealed class SyncService
         foreach (var file in Directory.GetFiles(folder, "*.hash")) File.Delete(file);
     }
 
-    private Task<SyncReport> Enqueue(GameItem game, Func<SaveSync, Task<SyncResult>> work)
+    private Task<SyncReport> Enqueue(GameItem game, Func<SaveSync, Task<SyncResult>> work,
+        IReadOnlyDictionary<string, CloudSave>? known = null)
     {
         var cloud = _cloud();
         lock (_lock)
@@ -90,13 +133,25 @@ public sealed class SyncService
                     if (cloud is null) throw new InvalidOperationException("Cloud sync is off.");
                     new SaveStore(game.Id, _root); // moves saves of earlier versions into the game's folder
                     var sync = new SaveSync(_root, cloud, _device);
-                    report = new(game, await work(sync), null);
+                    var key = GameKey.Of(game);
+                    var held = known ?? await cloud.FindAllAsync();
+                    if (held is not null) sync.Use(game.Id, GameKey.CloudId(game.Id, key, held));
+                    var result = await work(sync);
+                    // Mark this device's own save, so that the same game in another format is found.
+                    if (key.Length > 0 && result.Outcome != SyncOutcome.Nothing
+                        && (result.Outcome == SyncOutcome.Uploaded || held?.GetValueOrDefault(game.Id) is { Game: "" }))
+                    {
+                        if ((held?.GetValueOrDefault(game.Id) ?? await cloud.FindAsync(game.Id)) is { } mine && mine.Game != key)
+                            await cloud.TagAsync(mine, key);
+                    }
+                    report = new(game, result, null);
                 }
                 catch (Exception e) { report = new(game, null, e.Message); }
                 Finished?.Invoke(report);
                 return report;
             }, TaskScheduler.Default).Unwrap();
             _queue = task;
+            _running[game.Id] = task;
             return task;
         }
     }

@@ -13,6 +13,8 @@ public interface IPlatformServices
     IAppUpdates? AppUpdates { get; }
     IGamepads? Gamepads { get; }
     ICloudAccount? Cloud { get; }
+    /// <summary>What this device is called when it sends a save; null for the computer's name.</summary>
+    string? DeviceName => null;
     /// <summary>False hides games this device cannot run.</summary>
     bool ShowsUnplayableGames { get; }
 }

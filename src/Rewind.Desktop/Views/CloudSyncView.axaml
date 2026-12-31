@@ -19,11 +19,35 @@
         </StackPanel>
         <TextBlock Text="{r:T 'Google sign-in is not set up in this build yet.'}" Classes="muted small" IsVisible="{Binding IsNotSetUp}" />
         <TextBlock Text="{Binding StatusText}" Classes="muted" TextWrapping="Wrap" />
+        <StackPanel Spacing="4" IsVisible="{Binding IsSyncing}">
+          <ProgressBar Minimum="0" Maximum="1" Value="{Binding Progress}" />
+          <TextBlock Text="{Binding ProgressText}" Classes="muted small" />
+        </StackPanel>
       </StackPanel>
     </Border>
 
     <TextBlock Classes="muted small" TextWrapping="Wrap" Margin="0,8,0,0"
                Text="{r:T 'Saves are fetched before a game starts and sent after you leave it. Xbox and Xbox 360 saves are not synced yet.'}" />
+
+    <TextBlock Text="{r:T 'SAVES'}" Classes="label" />
+    <Border Classes="card" Padding="20,14">
+      <StackPanel Spacing="10">
+        <TextBlock Text="{Binding SavesText}" FontWeight="SemiBold" />
+        <ItemsControl ItemsSource="{Binding Saves}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Grid ColumnDefinitions="24,*" Margin="0,4">
+                <TextBlock Text="{Binding Mark}" VerticalAlignment="Center" />
+                <StackPanel Grid.Column="1">
+                  <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Text="{Binding Detail}" Classes="muted small" />
+                </StackPanel>
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </Border>
 
     <TextBlock Text="{r:T 'CONFLICTS'}" Classes="label" IsVisible="{Binding HasConflicts}" />
     <ItemsControl ItemsSource="{Binding Conflicts}">

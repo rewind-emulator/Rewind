@@ -43,16 +43,26 @@ public partial class MainWindow : Window
         else (_windowed, WindowState) = (WindowState, WindowState.FullScreen);
     }
 
-    // Closing the window in the middle of a game keeps its place first.
-    private bool _placeKept;
+    // Closing keeps the place of a game being played, and waits for its save to reach the cloud: a large one takes
+    // longer than the app used to live. Closing a second time does not wait.
+    private bool _closing;
 
     protected override async void OnClosing(WindowClosingEventArgs e)
     {
         base.OnClosing(e);
-        if (_placeKept || e.Cancel || _vm?.CurrentPage is not PlayerViewModel { Runner: { } runner }) return;
+        if (_closing || e.Cancel || _vm is null) return;
+        var playing = _vm.CurrentPage is PlayerViewModel { Runner: not null };
+        if (!playing && !_vm.IsSending && !_vm.CloudSync.IsBusy) return;
         e.Cancel = true;
-        _placeKept = true;
-        await Task.WhenAny(runner.SaveBeforeLeaving(), Task.Delay(15000));
+        _closing = true;
+        if (_vm.CurrentPage is PlayerViewModel { Runner: { } runner })
+            await Task.WhenAny(runner.SaveBeforeLeaving(), Task.Delay(15000));
+        var sent = _vm.FinishSyncAsync();
+        if (!sent.IsCompleted)
+        {
+            Title = $"Rewind — {Rewind.Core.Services.L.T("Syncing saves…")}";
+            await Task.WhenAny(sent, Task.Delay(TimeSpan.FromMinutes(5)));
+        }
         Close();
     }
 

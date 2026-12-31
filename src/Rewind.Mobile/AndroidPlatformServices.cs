@@ -13,6 +13,7 @@ public sealed class AndroidPlatformServices : IPlatformServices
     public IReadOnlyList<Component> Components { get; } = BundledCore.Present();
     public IAppUpdates? AppUpdates => null; // the store updates the app
     public IGamepads? Gamepads => Pads;
-    public ICloudAccount? Cloud => null;
+    public ICloudAccount? Cloud { get; } = new AndroidGoogleAccount();
+    public string? DeviceName => Android.OS.Build.Model;
     public bool ShowsUnplayableGames => true;
 }

@@ -54,7 +54,7 @@ public partial class MainViewModel : ObservableObject, INavigator
         FetchForPsp();
         Art.Attach(_catalog.Games);
         var account = platform.Cloud;
-        _sync = new SyncService(() => account is { IsSignedIn: true } ? account.Store : null);
+        _sync = new SyncService(() => account is { IsSignedIn: true } ? account.Store : null, device: platform.DeviceName);
         CloudSync = new CloudSyncViewModel(_sync, _catalog, account);
         var catalog = _catalog;
         var playable = platform.Components.SelectMany(c => c.Systems).ToHashSet();
@@ -75,6 +75,8 @@ public partial class MainViewModel : ObservableObject, INavigator
         _activeNav = NavItems[0];
         Navigate(_activeNav);
         if (settings.CheckUpdates) _ = Updates.CheckAsync();
+        foreach (var item in NavItems)
+            if (item.Page is LibraryViewModel library) library.CloudSync = CloudSync;
     }
 
     public AppSettings Settings { get; }
@@ -108,8 +110,11 @@ public partial class MainViewModel : ObservableObject, INavigator
         CurrentPage = new PlayerViewModel(game, this, _bindings, Settings, _createAudio, Updates, _platform.Gamepads, _sync) { Library = () => _catalog.Games, FromStart = fromStart };
     }
 
+    public GameSync SyncFor(GameItem game) => new(game, _sync);
+
     public void ShowDetails(GameItem game) => CurrentPage = new GameDetailViewModel(game, this, Art, _imagePicker)
     {
+        Sync = SyncFor(game),
         CoreKey = Updates.Components.Select(i => i.Component).OfType<Rewind.Core.Updates.CoreComponent>()
             .FirstOrDefault(c => c.Systems.Contains(game.System))?.Key ?? "",
         Remove = () => { _catalog.RemoveMissing(game); ExitGame(); },
@@ -125,6 +130,7 @@ public partial class MainViewModel : ObservableObject, INavigator
 
     public void ShowSystem(LibraryViewModel page)
     {
+        page.CloudSync = CloudSync;
         _systemPage = page;
         CurrentPage = page;
     }
@@ -133,6 +139,16 @@ public partial class MainViewModel : ObservableObject, INavigator
 
     [RelayCommand]
     public void ToggleBigPicture() => Settings.BigPictureMode = !Settings.BigPictureMode;
+
+    /// <summary>Whether a save is still being sent or fetched.</summary>
+    public bool IsSending => !_sync.Pending.IsCompleted;
+
+    /// <summary>Ends a running game; done when every save waiting to be sent has been.</summary>
+    public Task FinishSyncAsync()
+    {
+        (CurrentPage as IDisposable)?.Dispose();
+        return _sync.Pending;
+    }
 
     /// <summary>Called when the app closes: ends a running game and lets its saves reach the sync folder.</summary>
     public void Shutdown()

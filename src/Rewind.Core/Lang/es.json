@@ -383,5 +383,13 @@
  "Not found": "No encontrado",
  "Your saves are being moved. Try again in a moment.": "Se están moviendo tus partidas. Inténtalo en un momento.",
  "Moving your saves… Keep Rewind open.": "Moviendo tus partidas… No cierres Rewind.",
- "Copied earlier; not in your folders now": "Copiado antes; ahora no está en tus carpetas"
+ "Copied earlier; not in your folders now": "Copiado antes; ahora no está en tus carpetas",
+ "Signing in…": "Iniciando sesión…",
+ "{0} of {1} games checked": "{0} de {1} juegos revisados",
+ "Only on this device": "Solo en este dispositivo",
+ "In the cloud": "En la nube",
+ "Waiting to be sent": "Pendiente de enviar",
+ "No saves on this device yet": "Aún no hay partidas en este dispositivo",
+ "{0} in the cloud · {1} waiting": "{0} en la nube · {1} pendientes",
+ "Sync this game": "Sincronizar este juego"
 }

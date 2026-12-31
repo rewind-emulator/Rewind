@@ -8,10 +8,15 @@ public sealed unsafe class OpenAlOutput : IAudioOutput
 {
     private const int MaxBuffers = 64;
 
+    // One device and context for all outputs: the current context belongs to the whole process, so a game that
+    // closes late (still writing its save) must not take it away from the game that has started meanwhile.
+    private static readonly object Shared = new();
+    private static ALContext _alc = null!;
+    private static Device* _device;
+    private static Context* _context;
+    private static int _users;
+
     private readonly AL _al;
-    private readonly ALContext _alc;
-    private readonly Device* _device;
-    private readonly Context* _context;
     private readonly uint _source;
     private readonly int _sampleRate;
     private readonly int _prefillFrames;
@@ -25,13 +30,20 @@ public sealed unsafe class OpenAlOutput : IAudioOutput
         _sampleRate = sampleRate;
         _prefillFrames = (int)(sampleRate * latencyMs / 1000);
 
-        _alc = ALContext.GetApi(true); // true: use the bundled OpenAL Soft
-        _al = AL.GetApi(true);
-        _device = _alc.OpenDevice("");
-        if (_device == null) throw new InvalidOperationException("No audio device.");
-        _context = _alc.CreateContext(_device, null);
-        _alc.MakeContextCurrent(_context);
-        _source = _al.GenSource();
+        _al = AL.GetApi(true); // true: use the bundled OpenAL Soft
+        lock (Shared)
+        {
+            if (_users == 0)
+            {
+                _alc = ALContext.GetApi(true);
+                _device = _alc.OpenDevice("");
+                if (_device == null) throw new InvalidOperationException("No audio device.");
+                _context = _alc.CreateContext(_device, null);
+                _alc.MakeContextCurrent(_context);
+            }
+            _users++;
+            _source = _al.GenSource();
+        }
     }
 
     /// <summary>Times the device ran dry and had to be restarted.</summary>
@@ -49,6 +61,15 @@ public sealed unsafe class OpenAlOutput : IAudioOutput
         if (samples.Length == 0) return;
         Reclaim();
 
+        // A source that ran dry is "stopped", and OpenAL counts whatever is queued on a stopped source as already
+        // played: it would be thrown away before there was enough to start again. Rewound, it waits.
+        _al.GetSourceProperty(_source, GetSourceInteger.SourceState, out var before);
+        if (before == (int)SourceState.Stopped)
+        {
+            Underruns++;
+            _al.SourceRewind(_source);
+        }
+
         uint buffer;
         if (_free.Count > 0) buffer = _free.Pop();
         else if (_created < MaxBuffers) { buffer = _al.GenBuffer(); _created++; }
@@ -62,10 +83,7 @@ public sealed unsafe class OpenAlOutput : IAudioOutput
 
         _al.GetSourceProperty(_source, GetSourceInteger.SourceState, out var state);
         if (state != (int)SourceState.Playing && _queuedFrames >= _prefillFrames)
-        {
-            if (state == (int)SourceState.Stopped) Underruns++;
             _al.SourcePlay(_source);
-        }
     }
 
     private void Reclaim()
@@ -87,8 +105,12 @@ public sealed unsafe class OpenAlOutput : IAudioOutput
         _al.DeleteSource(_source);
         foreach (var (buffer, _) in _queued) _al.DeleteBuffer(buffer);
         foreach (var buffer in _free) _al.DeleteBuffer(buffer);
-        _alc.MakeContextCurrent(null);
-        _alc.DestroyContext(_context);
-        _alc.CloseDevice(_device);
+        lock (Shared)
+        {
+            if (--_users > 0) return;
+            _alc.MakeContextCurrent(null);
+            _alc.DestroyContext(_context);
+            _alc.CloseDevice(_device);
+        }
     }
 }

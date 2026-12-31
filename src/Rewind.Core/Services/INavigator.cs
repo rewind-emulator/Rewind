@@ -8,6 +8,8 @@ public interface INavigator
     void Play(GameItem game, bool fromStart = false);
     /// <summary>Opens the game's own page: its picture, play time and, later, its settings.</summary>
     void ShowDetails(GameItem game);
+    /// <summary>The sync button of one game.</summary>
+    ViewModels.GameSync SyncFor(GameItem game);
     void ExitGame();
     /// <summary>Opens the games of one console.</summary>
     void ShowSystem(ViewModels.LibraryViewModel page);

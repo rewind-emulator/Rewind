@@ -383,5 +383,13 @@
  "Not found": "غير موجود",
  "Your saves are being moved. Try again in a moment.": "يتم نقل ملفات الحفظ. حاول بعد قليل.",
  "Moving your saves… Keep Rewind open.": "جارٍ نقل ملفات الحفظ… أبقِ Rewind مفتوحًا.",
- "Copied earlier; not in your folders now": "نُسخ سابقًا؛ غير موجود الآن في مجلداتك"
+ "Copied earlier; not in your folders now": "نُسخ سابقًا؛ غير موجود الآن في مجلداتك",
+ "Signing in…": "جارٍ تسجيل الدخول…",
+ "{0} of {1} games checked": "تم فحص {0} من {1} من الألعاب",
+ "Only on this device": "على هذا الجهاز فقط",
+ "In the cloud": "في السحابة",
+ "Waiting to be sent": "في انتظار الإرسال",
+ "No saves on this device yet": "لا يوجد حفظ على هذا الجهاز بعد",
+ "{0} in the cloud · {1} waiting": "{0} في السحابة · {1} قيد الانتظار",
+ "Sync this game": "مزامنة هذه اللعبة"
 }

@@ -13,6 +13,7 @@ public partial class LibraryViewModel : ObservableObject
     public const string AllSystems = "All systems";
 
     private readonly GameCatalog _catalog;
+    public CloudSyncViewModel? CloudSync { get; set; }
     private readonly INavigator _nav;
     private readonly LibraryFilter _filter;
 
@@ -46,6 +47,16 @@ public partial class LibraryViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(CanResume)), NotifyPropertyChangedFor(nameof(PlayText))]
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasSelection))]
     private GameItem? _selectedGame;
+
+    /// <summary>The sync button of the selected game.</summary>
+    [ObservableProperty] private GameSync? _selectedSync;
+
+    partial void OnSelectedGameChanged(GameItem? value)
+    {
+        SelectedSync = value is null ? null : _nav.SyncFor(value);
+        // A sync may have brought a place to resume from.
+        if (SelectedSync is { } sync) sync.PropertyChanged += (_, _) => { OnPropertyChanged(nameof(CanResume)); OnPropertyChanged(nameof(PlayText)); };
+    }
 
     public bool CanResume => SelectedGame is not null && SaveStore.HasPlace(SelectedGame.Id);
     public string PlayText => L.T(CanResume ? "Resume" : "Play");

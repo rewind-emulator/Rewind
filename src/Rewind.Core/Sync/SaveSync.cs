@@ -31,13 +31,21 @@ public sealed class SaveSync
     }
 
     private string SaveFolder(string gameId) => SaveStore.FolderFor(SaveStore.SavesUnder(_root), gameId);
-    private string MemoryPath(string gameId) => Path.Combine(_root, "sync", gameId + ".hash");
+    // Remembered per cloud file: another file has another history, and must be asked about, not taken.
+    private string MemoryPath(string gameId) => Path.Combine(_root, "sync",
+        CloudId(gameId) == gameId ? gameId + ".hash" : $"{gameId}.{CloudId(gameId)}.hash");
+
+    private readonly Dictionary<string, string> _cloudIds = new();
+    private string CloudId(string gameId) => _cloudIds.GetValueOrDefault(gameId, gameId);
+
+    /// <summary>Uses another game id's file in the cloud: the same game in another format.</summary>
+    public void Use(string gameId, string cloudId) => _cloudIds[gameId] = cloudId;
     public string BackupFolder(string gameId) => Path.Combine(_root, "sync", "backups", gameId);
 
     public async Task<SyncResult> SyncAsync(string gameId, CancellationToken cancel = default)
     {
         var local = SaveBundle.Read(SaveFolder(gameId));
-        var cloud = await _cloud.FindAsync(gameId, cancel);
+        var cloud = await _cloud.FindAsync(CloudId(gameId), cancel);
 
         if (cloud is null)
             return local.IsEmpty ? new(SyncOutcome.Nothing) : await UploadAsync(gameId, local, null, cancel);
@@ -55,34 +63,44 @@ public sealed class SaveSync
         return new(SyncOutcome.Conflict, cloud, local.Modified);
     }
 
+    /// <summary>The outcome when nothing has to travel, judged from what the cloud was seen to hold; otherwise null.</summary>
+    public SyncResult? Settled(string gameId, CloudSave? cloud)
+    {
+        var local = SaveBundle.Read(SaveFolder(gameId));
+        if (cloud is null) return local.IsEmpty ? new(SyncOutcome.Nothing) : null;
+        if (local.IsEmpty || local.Hash != cloud.Hash) return null;
+        Remember(gameId, cloud.Hash);
+        return new(SyncOutcome.UpToDate);
+    }
+
     /// <summary>Ends a conflict. The side that loses is kept in the backup folder.</summary>
     public async Task<SyncResult> ResolveAsync(string gameId, bool keepThisDevice, CancellationToken cancel = default)
     {
         var local = SaveBundle.Read(SaveFolder(gameId));
-        var cloud = await _cloud.FindAsync(gameId, cancel);
+        var cloud = await _cloud.FindAsync(CloudId(gameId), cancel);
         if (cloud is null || local.IsEmpty) return await SyncAsync(gameId, cancel);
 
         if (!keepThisDevice) return await DownloadAsync(gameId, local, cloud, cancel);
 
-        Backup(gameId, "cloud", await _cloud.DownloadAsync(gameId, cloud, cancel));
+        Backup(gameId, "cloud", await _cloud.DownloadAsync(CloudId(gameId), cloud, cancel));
         return await UploadAsync(gameId, local, cloud, cancel);
     }
 
     private async Task<SyncResult> UploadAsync(string gameId, SaveBundle local, CloudSave? replaces, CancellationToken cancel)
     {
         var hash = local.Hash;
-        if (await _cloud.UploadAsync(gameId, local.Pack(), hash, _device, local.Modified, replaces?.Version, cancel))
+        if (await _cloud.UploadAsync(CloudId(gameId), local.Pack(), hash, _device, local.Modified, replaces?.Version, cancel))
         {
             Remember(gameId, hash);
             return new(SyncOutcome.Uploaded);
         }
         // Another device uploaded in the meantime.
-        return new(SyncOutcome.Conflict, await _cloud.FindAsync(gameId, cancel), local.Modified);
+        return new(SyncOutcome.Conflict, await _cloud.FindAsync(CloudId(gameId), cancel), local.Modified);
     }
 
     private async Task<SyncResult> DownloadAsync(string gameId, SaveBundle local, CloudSave cloud, CancellationToken cancel)
     {
-        var archive = await _cloud.DownloadAsync(gameId, cloud, cancel);
+        var archive = await _cloud.DownloadAsync(CloudId(gameId), cloud, cancel);
         var folder = SaveFolder(gameId);
         var incoming = folder + ".incoming";
         if (Directory.Exists(incoming)) Directory.Delete(incoming, true);
@@ -91,12 +109,29 @@ public sealed class SaveSync
         {
             // ExtractToDirectory refuses entries that point outside the folder.
             using (var zip = new ZipArchive(new MemoryStream(archive)))
+            {
                 zip.ExtractToDirectory(incoming);
-            if (SaveBundle.Read(incoming).Hash != cloud.Hash)
+                // A zip keeps a time without its zone. Ours are written in UTC, but unpacking takes them as local.
+                foreach (var entry in zip.Entries)
+                    if (entry.Name.Length > 0) File.SetLastWriteTimeUtc(Path.Combine(incoming, entry.FullName), entry.LastWriteTime.DateTime);
+            }
+            if (SaveBundle.Read(incoming, everything: true).Hash != cloud.Hash)
                 throw new InvalidDataException("The save in the cloud is damaged; this device was left unchanged.");
 
             if (!local.IsEmpty) Backup(gameId, "device", local.Pack());
-            if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            if (Directory.Exists(folder))
+            {
+                // What is not synced (see SaveBundle) stays where it is.
+                foreach (var kept in Directory.GetFiles(folder, "*", SearchOption.AllDirectories))
+                {
+                    var name = Path.GetRelativePath(folder, kept);
+                    var there = Path.Combine(incoming, name);
+                    if (!SaveBundle.Stays(name.Replace('\\', '/')) || File.Exists(there)) continue;
+                    Directory.CreateDirectory(Path.GetDirectoryName(there)!);
+                    File.Move(kept, there);
+                }
+                Directory.Delete(folder, true);
+            }
             Directory.Move(incoming, folder);
         }
         finally
