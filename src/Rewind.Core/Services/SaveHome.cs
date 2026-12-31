@@ -17,32 +17,35 @@ public static class SaveHome
     /// </summary>
     /// <param name="chosen">The user's folder; null for Rewind's own.</param>
     /// <param name="previous">Where saves went last time.</param>
-    /// <returns>Where saves go from now on, and the move.</returns>
-    public static (string Saves, Task Moved) Use(string? chosen, string? previous)
+    /// <returns>
+    /// Where saves go from now on, and the move: true once nothing is left behind in the previous place. Until then
+    /// the caller keeps remembering it, so a move cut short is taken up again at the next start.
+    /// </returns>
+    public static (string Saves, Task<bool> Moved) Use(string? chosen, string? previous)
     {
         var saves = chosen is not null && Directory.Exists(chosen) ? chosen : Own;
         SaveStore.SavesFolder = saves;
-        // A chosen folder that is only away (an unplugged drive) is left alone.
-        if (saves == Own && (previous is null || !Directory.Exists(previous))) return (saves, Task.CompletedTask);
-
         Moving = true;
-        _moves = _moves.ContinueWith(_ =>
+        var moved = _moves.ContinueWith(_ =>
         {
             Move(Own, saves);
-            if (previous is not null) Move(previous, saves);
+            return previous is null || Move(previous, saves);
         }, TaskScheduler.Default);
-        var moved = _moves.ContinueWith(t => { if (t == _moves) Moving = false; }, TaskScheduler.Default);
+        _moves = moved;
+        moved.ContinueWith(t => { if (t == _moves) Moving = false; }, TaskScheduler.Default);
         return (saves, moved);
     }
 
     private static Task _moves = Task.CompletedTask; // one after the other
 
     // Only games' folders are taken: the user's folder may hold other things. A file is only gone from the old
-    // place once it is whole in the new one; of two different ones the older is kept under saves-moved.
-    private static void Move(string from, string to)
+    // place once it is whole in the new one; of two different ones the older stays beside the newer, as ".older".
+    // False when something is still there: a drive away, or a file that could not be moved.
+    private static bool Move(string from, string to)
     {
-        if (!Directory.Exists(from) || string.Equals(Path.GetFullPath(from), Path.GetFullPath(to), StringComparison.OrdinalIgnoreCase)) return;
-        var older = Path.Combine(SaveStore.Root, "saves-moved", DateTime.Now.ToString("yyyyMMdd-HHmmss"));
+        if (string.Equals(Path.GetFullPath(from), Path.GetFullPath(to), StringComparison.OrdinalIgnoreCase)) return true;
+        if (!Directory.Exists(from)) return false;
+        var folders = new Dictionary<string, string>(); // a game's folder here may be named differently there
         try
         {
             var games = Directory.GetDirectories(from).Where(d => Directory.Exists(Path.Combine(d, "states"))
@@ -50,22 +53,29 @@ public static class SaveHome
             foreach (var file in games.SelectMany(d => Directory.GetFiles(d, "*", SearchOption.AllDirectories)).ToList())
             {
                 var name = Path.GetRelativePath(from, file);
-                var target = Path.Combine(to, name);
+                var game = name[..name.IndexOf(Path.DirectorySeparatorChar)];
+                if (!folders.TryGetValue(game, out var there)) folders[game] = there = SaveStore.SameGameIn(to, game);
+                var target = Path.Combine(to, there + name[game.Length..]);
                 Directory.CreateDirectory(Path.GetDirectoryName(target)!);
                 if (File.Exists(target))
                 {
-                    var newer = File.GetLastWriteTimeUtc(file) > File.GetLastWriteTimeUtc(target);
-                    var kept = Path.Combine(older, name);
-                    Directory.CreateDirectory(Path.GetDirectoryName(kept)!);
-                    File.Move(newer ? target : file, kept);
-                    if (!newer) continue;
+                    var written = File.GetLastWriteTimeUtc(file);
+                    var other = File.GetLastWriteTimeUtc(target);
+                    // Copied last time, and stopped before the old one was deleted.
+                    if (written == other && new FileInfo(file).Length == new FileInfo(target).Length) { File.Delete(file); continue; }
+                    // Only the last one set aside is kept, so they do not pile up.
+                    File.Copy(written > other ? target : file, target + ".older", overwrite: true);
+                    if (written <= other) { File.Delete(file); continue; }
+                    File.Delete(target);
                 }
-                // Within one drive this only renames. Across drives it copies first; a part left by a stop is redone.
+                // Copy, then name, then delete: stopped anywhere, one whole file is left.
                 var part = target + ".part";
-                File.Move(file, part, overwrite: true);
+                File.Copy(file, part, overwrite: true);
                 File.Move(part, target);
+                File.Delete(file);
             }
+            return true;
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // the rest next time
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
     }
 }

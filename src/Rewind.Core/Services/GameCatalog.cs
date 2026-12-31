@@ -40,6 +40,7 @@ public sealed partial class GameCatalog : ObservableObject
     {
         _picker = picker;
         Load();
+        SaveStore.TitleOf = id => _entries.FirstOrDefault(e => e.Id == id) is { } game ? game.CustomTitle ?? game.Title : null;
         UseHome();
         Publish();
         _watcher.Changed += () => _ui?.Post(_ => _ = ScanAsync(), null);
@@ -66,6 +67,7 @@ public sealed partial class GameCatalog : ObservableObject
 
     private void UseSaves(string? folder)
     {
+        if (SaveHome.Moving) return; // one move at a time
         _saves = folder;
         UseHome();
         Save();
@@ -82,14 +84,27 @@ public sealed partial class GameCatalog : ObservableObject
         await ScanAsync(); // takes the files from it
     }
 
+    // The new place is noted only once the old one is empty. Carries on on the screen's thread.
+    private async Task RememberAsync(string saves, Task<bool> moved)
+    {
+        if (await moved && saves != _savesAt)
+        {
+            _savesAt = saves;
+            Save();
+        }
+        Changed?.Invoke();
+    }
+
+    // Folders from before were named by the fingerprint alone.
+    private void NameSaveFolders()
+    {
+        foreach (var id in _entries.Select(e => e.Id).Distinct()) SaveStore.FolderFor(SaveStore.SavesFolder, id);
+    }
+
     private void UseHome()
     {
         var (saves, moved) = SaveHome.Use(_saves, _savesAt);
-        // Said on the screen's thread, when it is over.
-        if (!moved.IsCompleted) moved.ContinueWith(_ => _ui?.Post(_ => Changed?.Invoke(), null), TaskScheduler.Default);
-        if (saves == _savesAt) return;
-        _savesAt = saves;
-        Save();
+        _ = RememberAsync(saves, moved);
     }
 
     /// <summary>Raised on the UI thread when the games or folders change.</summary>
@@ -152,6 +167,7 @@ public sealed partial class GameCatalog : ObservableObject
                 if (changed) { Save(); Publish(); }
                 else Changed?.Invoke(); // the list of what was found
                 StatusText = result.Notice();
+                if (!SaveHome.Moving) NameSaveFolders();
                 if (bios.Count > 0) StatusText = L.F("BIOS files found next to your games: {0}.", bios.Count) + " " + StatusText;
             } while (_scanAgain);
         }

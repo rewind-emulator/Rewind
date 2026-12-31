@@ -14,6 +14,41 @@ public sealed class SaveStore
     /// <summary>The saves of a data folder: the user's choice for Rewind's own.</summary>
     public static string SavesUnder(string root) => root == Root ? SavesFolder : Path.Combine(root, "saves");
 
+    /// <summary>What a game is called, for the name of its saves folder.</summary>
+    public static Func<string, string?> TitleOf { get; set; } = _ => null;
+
+    // The end of a saves folder's name, by which it is found again however the game is renamed.
+    private static string Tag(string gameId) => $"[{gameId[..Math.Min(8, gameId.Length)]}]";
+
+    /// <summary>
+    /// A game's folder, "Title [1a2b3c4d]". The digits are from the game file's content, so a renamed or moved game
+    /// keeps its saves. A folder named by the whole fingerprint, as before, is renamed when first met.
+    /// </summary>
+    public static string FolderFor(string saves, string gameId)
+    {
+        var plain = Path.Combine(saves, gameId);
+        var tag = Tag(gameId);
+        if (Directory.Exists(saves) && Directory.EnumerateDirectories(saves).FirstOrDefault(d => d.EndsWith(tag, StringComparison.Ordinal)) is { } found)
+            return found;
+        if (TitleOf(gameId) is not { } title) return plain;
+        // Shared storage and Windows refuse these in a name.
+        var clean = string.Concat(title.Select(c => c < ' ' || "<>:\"/\\|?*".Contains(c) ? ' ' : c)).Trim().TrimEnd('.');
+        var named = Path.Combine(saves, $"{(clean.Length > 80 ? clean[..80].TrimEnd() : clean)} {tag}");
+        if (!Directory.Exists(plain)) return named;
+        try { Directory.Move(plain, named); return named; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return plain; }
+    }
+
+    /// <summary>The name a folder moved here should take: that of the same game's folder, if there is one.</summary>
+    public static string SameGameIn(string saves, string name)
+    {
+        var tag = name.EndsWith(']') && name.LastIndexOf('[') is var at and >= 0 ? name[at..] : Tag(name);
+        var found = Directory.Exists(saves)
+            ? Directory.EnumerateDirectories(saves).FirstOrDefault(d => d.EndsWith(tag, StringComparison.Ordinal) || Tag(Path.GetFileName(d)) == tag)
+            : null;
+        return found is null ? name : Path.GetFileName(found);
+    }
+
     private readonly string _root;
     private readonly string _id;
 
@@ -26,7 +61,7 @@ public sealed class SaveStore
     }
 
     /// <summary>Everything this game has saved. Cloud sync copies this folder.</summary>
-    public string Folder => Path.Combine(SavesUnder(_root), _id);
+    public string Folder => FolderFor(SavesUnder(_root), _id);
     /// <summary>Where the core writes files of its own, such as memory cards.</summary>
     public string CoreFolder => Path.Combine(Folder, "core");
     public string BatteryPath => Path.Combine(Folder, "battery.srm");

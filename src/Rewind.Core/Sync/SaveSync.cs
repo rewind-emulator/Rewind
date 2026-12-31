@@ -30,7 +30,7 @@ public sealed class SaveSync
         _device = device;
     }
 
-    private string SaveFolder(string gameId) => Path.Combine(SaveStore.SavesUnder(_root), gameId);
+    private string SaveFolder(string gameId) => SaveStore.FolderFor(SaveStore.SavesUnder(_root), gameId);
     private string MemoryPath(string gameId) => Path.Combine(_root, "sync", gameId + ".hash");
     public string BackupFolder(string gameId) => Path.Combine(_root, "sync", "backups", gameId);
 
