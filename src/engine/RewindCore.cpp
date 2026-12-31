@@ -583,6 +583,14 @@ REWIND_API bool Rewind_LoadCore(void* handle, char const* corePath) {
         return false;
     }
 
+#ifdef __ANDROID__
+    // Xenia expects the app it lives in to start its Android side. Without that it asks for the console's memory
+    // from /dev/ashmem, which Android no longer opens to apps, and the game stays black.
+    for (char const* name : { "_ZN2xe9threading17AndroidInitializeEv", "_ZN2xe6memory17AndroidInitializeEv" }) {
+        if (void* const start = ctx->dynlib.getSymbol(name)) reinterpret_cast<void (*)()>(start)();
+    }
+#endif
+
     if (!ctx->frontend.setCore(&ctx->core)) {
         return false;
     }
